@@ -1,0 +1,160 @@
+{
+  "canteenId": 2,
+  "CanteenName": "Naturals",
+  "Location": "C-Block 3rd Floor",
+  "fromTime": "08:30",
+  "ToTime": "21:30",
+  "accessTo": "ALL",
+  "poster": "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=700&auto=format&fit=crop&q=80",
+  "category": [
+    {
+      "name": "Fresh Juices",
+      "no_of_items": 2,
+      "poster": "https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=500&auto=format&fit=crop&q=80",
+      "startTime": "08:30",
+      "endTime": "21:30",
+      "isAvalable": true,
+      "avalableDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "items": [
+        6,
+        7
+      ]
+    },
+    {
+      "name": "Thick Shakes & Smoothies",
+      "no_of_items": 2,
+      "poster": "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500&auto=format&fit=crop&q=80",
+      "startTime": "08:30",
+      "endTime": "21:30",
+      "isAvalable": true,
+      "avalableDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "items": [
+        8,
+        9
+      ]
+    },
+    {
+      "name": "Fruit Bowls & Desserts",
+      "no_of_items": 1,
+      "poster": "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=500&auto=format&fit=crop&q=80",
+      "startTime": "08:30",
+      "endTime": "21:30",
+      "isAvalable": true,
+      "avalableDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "items": [
+        10
+      ]
+    }
+  ],
+  "item": {
+    "6": {
+      "ItemId": 6,
+      "ItemName": "Fresh Orange & Mosambi Juice",
+      "tags": [
+        "veg",
+        "juice",
+        "citrus"
+      ],
+      "Description": "Freshly squeezed sweet orange and mosambi juice packed with Vitamin C",
+      "Price": 50,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=500&auto=format&fit=crop&q=80",
+      "category": "Fresh Juices",
+      "startTime": "08:30",
+      "endTime": "21:30",
+      "canteenId": 2
+    },
+    "7": {
+      "ItemId": 7,
+      "ItemName": "Watermelon Mint Cooler",
+      "tags": [
+        "veg",
+        "juice",
+        "hydrating"
+      ],
+      "Description": "Refreshing chilled watermelon juice with a hint of fresh mint and lime",
+      "Price": 45,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1589733955941-5eeaf752f6dd?w=500&auto=format&fit=crop&q=80",
+      "category": "Fresh Juices",
+      "startTime": "08:30",
+      "endTime": "21:30",
+      "canteenId": 2
+    },
+    "8": {
+      "ItemId": 8,
+      "ItemName": "Belgian Chocolate Shake",
+      "tags": [
+        "veg",
+        "shake",
+        "chocolate"
+      ],
+      "Description": "Thick shake loaded with rich Belgian cocoa, fudge syrup, and vanilla ice cream",
+      "Price": 75,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500&auto=format&fit=crop&q=80",
+      "category": "Thick Shakes & Smoothies",
+      "startTime": "08:30",
+      "endTime": "21:30",
+      "canteenId": 2
+    },
+    "9": {
+      "ItemId": 9,
+      "ItemName": "Oreo Crunch Thick Shake",
+      "tags": [
+        "veg",
+        "shake",
+        "oreo"
+      ],
+      "Description": "Creamy vanilla shake crushed with crunchy Oreo cookies and choco drizzle",
+      "Price": 70,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500&auto=format&fit=crop&q=80",
+      "category": "Thick Shakes & Smoothies",
+      "startTime": "08:30",
+      "endTime": "21:30",
+      "canteenId": 2
+    },
+    "10": {
+      "ItemId": 10,
+      "ItemName": "Exotic Fresh Fruit Bowl",
+      "tags": [
+        "veg",
+        "healthy",
+        "fruit"
+      ],
+      "Description": "Cut seasonal fruits topped with pure honey, chia seeds, and mint leaves",
+      "Price": 60,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=500&auto=format&fit=crop&q=80",
+      "category": "Fruit Bowls & Desserts",
+      "startTime": "08:30",
+      "endTime": "21:30",
+      "canteenId": 2
+    }
+  }
+}

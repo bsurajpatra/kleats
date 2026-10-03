@@ -1,0 +1,160 @@
+{
+    "canteenId": 1,
+    "CanteenName": "KL Adda",
+    "Location": "C-Block Ground Floor",
+    "fromTime": "08:00",
+    "ToTime": "22:00",
+    "accessTo": "ALL",
+    "poster": "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=700&auto=format&fit=crop&q=80",
+    "category": [
+        {
+            "name": "Starters & Snacks",
+            "no_of_items": 2,
+            "poster": "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&auto=format&fit=crop&q=80",
+            "startTime": "08:00",
+            "endTime": "22:00",
+            "isAvalable": true,
+            "avalableDays": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+            ],
+            "items": [
+                1,
+                2
+            ]
+        },
+        {
+            "name": "Rolls & Sandwiches",
+            "no_of_items": 2,
+            "poster": "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=500&auto=format&fit=crop&q=80",
+            "startTime": "08:00",
+            "endTime": "22:00",
+            "isAvalable": true,
+            "avalableDays": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+            ],
+            "items": [
+                3,
+                4
+            ]
+        },
+        {
+            "name": "Beverages",
+            "no_of_items": 1,
+            "poster": "https://images.unsplash.com/photo-1541167760496-1628856ab772?w=500&auto=format&fit=crop&q=80",
+            "startTime": "08:00",
+            "endTime": "22:00",
+            "isAvalable": true,
+            "avalableDays": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+            ],
+            "items": [
+                5
+            ]
+        }
+    ],
+    "item": {
+        "1": {
+            "ItemId": 1,
+            "ItemName": "Crispy Veg Manchurian",
+            "tags": [
+                "veg",
+                "chinese",
+                "starter"
+            ],
+            "Description": "Crispy fried vegetable balls tossed in spicy garlic Chinese sauce",
+            "Price": 80,
+            "ava": true,
+            "ImagePath": "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=500&auto=format&fit=crop&q=80",
+            "category": "Starters & Snacks",
+            "startTime": "08:00",
+            "endTime": "22:00",
+            "canteenId": 1
+        },
+        "2": {
+            "ItemId": 2,
+            "ItemName": "Peri Peri French Fries",
+            "tags": [
+                "veg",
+                "snacks",
+                "fries"
+            ],
+            "Description": "Golden crispy potato fries sprinkled with spicy peri peri mix",
+            "Price": 60,
+            "ava": true,
+            "ImagePath": "https://images.unsplash.com/photo-1576107232684-1279f3908594?w=500&auto=format&fit=crop&q=80",
+            "category": "Starters & Snacks",
+            "startTime": "08:00",
+            "endTime": "22:00",
+            "canteenId": 1
+        },
+        "3": {
+            "ItemId": 3,
+            "ItemName": "Spicy Paneer Tikka Kathi Roll",
+            "tags": [
+                "veg",
+                "roll",
+                "paneer"
+            ],
+            "Description": "Tandoori grilled paneer chunks wrapped in flaky paratha with mint mayo",
+            "Price": 85,
+            "ava": true,
+            "ImagePath": "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=500&auto=format&fit=crop&q=80",
+            "category": "Rolls & Sandwiches",
+            "startTime": "08:00",
+            "endTime": "22:00",
+            "canteenId": 1
+        },
+        "4": {
+            "ItemId": 4,
+            "ItemName": "Grilled Cheese Corn Sandwich",
+            "tags": [
+                "veg",
+                "sandwich",
+                "cheese"
+            ],
+            "Description": "Toasted jumbo bread loaded with sweet corn, spices, and melted mozzarella",
+            "Price": 70,
+            "ava": true,
+            "ImagePath": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&auto=format&fit=crop&q=80",
+            "category": "Rolls & Sandwiches",
+            "startTime": "08:00",
+            "endTime": "22:00",
+            "canteenId": 1
+        },
+        "5": {
+            "ItemId": 5,
+            "ItemName": "Fresh Cold Coffee",
+            "tags": [
+                "veg",
+                "beverage",
+                "drinks"
+            ],
+            "Description": "Rich creamy cold coffee blended with espresso and chilled milk",
+            "Price": 50,
+            "ava": true,
+            "ImagePath": "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=500&auto=format&fit=crop&q=80",
+            "category": "Beverages",
+            "startTime": "08:00",
+            "endTime": "22:00",
+            "canteenId": 1
+        }
+    }
+}

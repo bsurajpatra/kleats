@@ -1,0 +1,160 @@
+{
+  "canteenId": 5,
+  "CanteenName": "KL Main Canteen",
+  "Location": "Beside R Block",
+  "fromTime": "07:30",
+  "ToTime": "22:30",
+  "accessTo": "ALL",
+  "poster": "https://images.unsplash.com/photo-1567521464027-f127ff144326?w=700&auto=format&fit=crop&q=80",
+  "category": [
+    {
+      "name": "South Indian Breakfast & Tiffins",
+      "no_of_items": 2,
+      "poster": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=500&auto=format&fit=crop&q=80",
+      "startTime": "07:30",
+      "endTime": "22:30",
+      "isAvalable": true,
+      "avalableDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "items": [
+        19,
+        20
+      ]
+    },
+    {
+      "name": "Quick Meals & Snacks",
+      "no_of_items": 2,
+      "poster": "https://images.unsplash.com/photo-1612927601601-6638404737ce?w=500&auto=format&fit=crop&q=80",
+      "startTime": "07:30",
+      "endTime": "22:30",
+      "isAvalable": true,
+      "avalableDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "items": [
+        21,
+        22
+      ]
+    },
+    {
+      "name": "Hot Chai & Filter Coffee",
+      "no_of_items": 1,
+      "poster": "https://images.unsplash.com/photo-1541167760496-1628856ab772?w=500&auto=format&fit=crop&q=80",
+      "startTime": "07:30",
+      "endTime": "22:30",
+      "isAvalable": true,
+      "avalableDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "items": [
+        23
+      ]
+    }
+  ],
+  "item": {
+    "19": {
+      "ItemId": 19,
+      "ItemName": "Ghee Mysore Masala Dosa",
+      "tags": [
+        "veg",
+        "southindian",
+        "dosa"
+      ],
+      "Description": "Crispy golden dosa roasted in pure desi ghee with spicy red chutney and potato masala",
+      "Price": 65,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=500&auto=format&fit=crop&q=80",
+      "category": "South Indian Breakfast & Tiffins",
+      "startTime": "07:30",
+      "endTime": "22:30",
+      "canteenId": 5
+    },
+    "20": {
+      "ItemId": 20,
+      "ItemName": "Steamed Idli Vada Combo (2 Idli + 1 Vada)",
+      "tags": [
+        "veg",
+        "southindian",
+        "tiffin"
+      ],
+      "Description": "Soft fluffy steamed idlis with crispy medu vada served with hot sambar and chutneys",
+      "Price": 50,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=500&auto=format&fit=crop&q=80",
+      "category": "South Indian Breakfast & Tiffins",
+      "startTime": "07:30",
+      "endTime": "22:30",
+      "canteenId": 5
+    },
+    "21": {
+      "ItemId": 21,
+      "ItemName": "Special Cheese Butter Maggi",
+      "tags": [
+        "veg",
+        "maggi",
+        "noodles"
+      ],
+      "Description": "Hot 2-minute Maggi tossed with corn, butter, green chilies, and melted mozzarella",
+      "Price": 50,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1612927601601-6638404737ce?w=500&auto=format&fit=crop&q=80",
+      "category": "Quick Meals & Snacks",
+      "startTime": "07:30",
+      "endTime": "22:30",
+      "canteenId": 5
+    },
+    "22": {
+      "ItemId": 22,
+      "ItemName": "Steamed Chicken Momos (6 Pcs)",
+      "tags": [
+        "nonveg",
+        "momos",
+        "starter"
+      ],
+      "Description": "Juicy chicken dumplings steamed fresh, served with fiery red chili garlic chutney",
+      "Price": 80,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=500&auto=format&fit=crop&q=80",
+      "category": "Quick Meals & Snacks",
+      "startTime": "07:30",
+      "endTime": "22:30",
+      "canteenId": 5
+    },
+    "23": {
+      "ItemId": 23,
+      "ItemName": "Authentic South Indian Filter Coffee",
+      "tags": [
+        "veg",
+        "coffee",
+        "hot"
+      ],
+      "Description": "Aromatic chicory blend freshly decocted and frothed with hot rich milk",
+      "Price": 25,
+      "ava": true,
+      "ImagePath": "https://images.unsplash.com/photo-1541167760496-1628856ab772?w=500&auto=format&fit=crop&q=80",
+      "category": "Hot Chai & Filter Coffee",
+      "startTime": "07:30",
+      "endTime": "22:30",
+      "canteenId": 5
+    }
+  }
+}
