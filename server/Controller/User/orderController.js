@@ -2,7 +2,12 @@ const db = require("../../Config/mysqlDb.js");
 const { Juspay, APIError } = require('expresscheckout-nodejs');
 const crypto = require('crypto');
 const cashfree = require('../../Services/PaymentGateway/cashfree');
-const config = require('./config.json');
+let config = {};
+try {
+    config = require('./config.json');
+} catch (_) {
+    config = {};
+}
 const { getRawCart, clearRawCart } = require('./cartController');
 const { json } = require("body-parser");
 
@@ -254,12 +259,17 @@ async function countEligibleFreeCane(itemsArray = []) {
 
 
 
+const JUSPAY_MERCHANT_ID = process.env.JUSPAY_MERCHANT_ID || config.MERCHANT_ID || 'dummy_merchant';
+const JUSPAY_BASE_URL = process.env.JUSPAY_BASE_URL || config.BASE_URL || 'https://api.juspay.in';
+const JUSPAY_API_KEY = process.env.JUSPAY_API_KEY || config.API_KEY || 'dummy_api_key';
+const JUSPAY_PAYMENT_PAGE_CLIENT_ID = process.env.JUSPAY_PAYMENT_PAGE_CLIENT_ID || config.PAYMENT_PAGE_CLIENT_ID || 'kleats_payment_page';
+
 let juspay = null;
 try {
     juspay = new Juspay({
-        merchantId: config.MERCHANT_ID || 'dummy_merchant',
-        baseUrl: config.BASE_URL || 'https://api.juspay.in',
-        apiKey: config.API_KEY || 'dummy_api_key'
+        merchantId: JUSPAY_MERCHANT_ID,
+        baseUrl: JUSPAY_BASE_URL,
+        apiKey: JUSPAY_API_KEY
     });
 } catch (e) {
     console.warn('Juspay initialization warning:', e.message);
@@ -531,7 +541,7 @@ async function placeOrder(req, res) {
             sessionResponse = await juspay.orderSession.create({
                 order_id: transactionId,
                 amount: totalAmount,
-                payment_page_client_id: config.PAYMENT_PAGE_CLIENT_ID,                    // [required] shared with you, in config.json
+                payment_page_client_id: JUSPAY_PAYMENT_PAGE_CLIENT_ID,                    // [required] shared with you, in config.json or env
                 customer_id: 'user-id:' + userId,                       // [optional] your customer id here
                 action: 'paymentPage',                                          // [optional] default is paymentPage
                 return_url: returnUrl,                                          // [optional] default is value given from dashboard
