@@ -705,13 +705,14 @@ async function handlePaymentResponse(req, res) {
         // If empty, treat as FAILED to be safe
         if (!orderStatus) orderStatus = 'FAILED';
 
-        // Persist status
+        const isPaid = orderStatus === 'CHARGED';
+        const nextStatus = isPaid ? 'order_confirmed' : (['FAILED', 'CANCELLED', 'AUTHENTICATION_FAILED', 'AUTHORIZATION_FAILED'].includes(orderStatus) ? 'failed' : 'pending');
         conn = await db.getConnection();
         const [updateResult] = await conn.query(
             `UPDATE orders 
-             SET paymentStatus = ? , status='order_confirmed'
+             SET paymentStatus = ?, status = ?
              WHERE transactionId = ?`,
-            [orderStatus, orderId]
+            [orderStatus, nextStatus, orderId]
         );
         await conn.commit();
 
@@ -853,12 +854,14 @@ async function cashfreeVerify(req, res) {
         const cfStatus = (statusResponse.order_status || '').toUpperCase();
         const orderStatus = cfStatus === 'PAID' ? 'CHARGED' : (cfStatus === 'ACTIVE' ? 'PENDING' : cfStatus);
 
+        const isPaid = orderStatus === 'CHARGED';
+        const nextStatus = isPaid ? 'order_confirmed' : (['FAILED', 'CANCELLED', 'USER_DROPPED'].includes(orderStatus) ? 'failed' : 'pending');
         conn = await db.getConnection();
         const [updateResult] = await conn.query(
             `UPDATE orders 
-             SET paymentStatus = ? , status='order_confirmed'
+             SET paymentStatus = ?, status = ?
              WHERE transactionId = ?`,
-            [orderStatus, orderId]
+            [orderStatus, nextStatus, orderId]
         );
         await conn.commit();
 

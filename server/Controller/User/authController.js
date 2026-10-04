@@ -114,10 +114,10 @@ async function registerUser(req, res) {
     let values = [];
 
     if (role == 'staff') {
-      query = 'insert into User (Name,Email,PhoneNo,role,DayOrHos,EmpId,password) values(?,?,?,?,?,?,?)';
+      query = 'insert into users (name,email,phoneNo,role,DayOrHos,EmpId,password) values(?,?,?,?,?,?,?)';
       values = [name, email, phoneNo, role, DayOrHos, EmpId, password];
     } else {
-      query = 'insert into User (Name,Email,PhoneNo,role,DayOrHos,StudentId,password) values(?,?,?,?,?,?,?)';
+      query = 'insert into users (name,email,phoneNo,role,DayOrHos,StudentId,password) values(?,?,?,?,?,?,?)';
       values = [name, email, phoneNo, role, DayOrHos, studentId, password];
     }
 
@@ -146,47 +146,40 @@ async function registerUser(req, res) {
 
 
 async function login(req, res) {
-
+  let conn;
   try {
     const { email, password } = req.body;
     if (!email || !password) {
       return res.json({ code: 0, message: 'Invalid data' });
     }
 
-    const conn = await db.getConnection();
-    await conn.query('select userId,StudentId,role,password from User where email=?', [email])
-      .then(result => {
-        conn.release();
-        result = result[0];
-        if (result.length > 0) {
-          if (result[0].password == password) {
+    conn = await db.getConnection();
+    const [rows] = await conn.query('select userId,StudentId,role,password from users where email=?', [email]);
+    if (rows.length > 0) {
+      const user = rows[0];
+      const isMatch = (user.password === password) || (await bcrypt.compare(password, user.password || '').catch(() => false));
+      if (isMatch) {
+        const token = jwt.sign({
+          userId: user.userId,
+          role: user.role,
+        }, process.env.SECRET_KEY, {
+          algorithm: "HS512",
+          expiresIn: "7d",
+        });
 
-            const token = jwt.sign({
-              userId: result[0].userId,
-              role: result[0].role,
-            }, process.env.SECRET_KEY, {
-              algorithm: "HS512",
-              expiresIn: "7d",
-            });
-
-            return res.json({ code: 1, message: "Login in Successfully.", token: token });
-          } else {
-            return res.json({ code: 0, message: 'Incorrect Password' });
-          }
-        } else {
-          return res.json({ code: 0, message: 'Email not found.' });
-        }
-      }).catch(err => {
-        conn.release();
-        return res.json({ code: -1, message: 'Not abul to retrive data.' });
-      });
-
-
+        return res.json({ code: 1, message: "Login in Successfully.", token: token });
+      } else {
+        return res.json({ code: 0, message: 'Incorrect Password' });
+      }
+    } else {
+      return res.json({ code: 0, message: 'Email not found.' });
+    }
   } catch (err) {
-    console.log(err);
+    console.error(err);
     return res.json({ code: -1, message: 'Internal server error.' });
+  } finally {
+    if (conn) conn.release();
   }
-
 }
 
 
@@ -230,6 +223,7 @@ async function sendEmailForResetPassword(req, res) {
 }
 
 async function resetPassword(req, res) {
+  let conn;
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -240,48 +234,42 @@ async function resetPassword(req, res) {
       return res.json({ code: 0, message: 'Cannot reset password.' });
     }
 
-    const conn = await db.getConnection();
-    await conn.query('update User set password=? where email=?', [password, email]).then(result => {
+    conn = await db.getConnection();
+    const [result] = await conn.query('update users set password=? where email=?', [password, email]);
 
-      conn.release();
+    if (!(result.affectedRows > 0)) {
+      return res.json({ code: 0, message: 'Password not Reseted.' });
+    }
 
-      if (!(result[0].affectedRows > 0)) {
-        return res.json({ code: 0, message: 'Password not Reseted.' });
-      }
-
-      return res.json({ code: 1, message: 'Password Reseted successfully.' });
-
-    }).catch(err => {
-      conn.release();
-      console.log("Error:" + err);
-      return res.json({ code: -1, message: 'Failed to update password.' });
-    });
-
+    return res.json({ code: 1, message: 'Password Reseted successfully.' });
   } catch (err) {
+    console.error("Error in resetPassword:", err);
     return res.json({ code: -1, message: 'Internal server error.' });
+  } finally {
+    if (conn) conn.release();
   }
 }
 
 async function getProfile(req, res) {
+  let conn;
   try {
-    const userId = req.payload.userId;
-    //console.log(userId);
+    const userId = req.payload?.userId;
+    if (!userId) {
+      return res.status(401).json({ code: 0, message: "Unauthorized" });
+    }
 
-    const conn = await db.getConnection();
-
-    conn.query('select * from User where userId=?', [userId])
-      .then(result => {
-        conn.release();
-        return res.json({ code: -1, data: result[0] });
-      }).catch(err => {
-        console.log(err.message);
-        return res.json({ code: 0, message: 'Error while fetching user data.' });
-      });
-
-    //return res.json({code:-1});
-
+    conn = await db.getConnection();
+    const [rows] = await conn.query('select userId, name, email, phoneNo, role, DayOrHos, StudentId, EmpId from users where userId=?', [userId]);
+    if (rows.length > 0) {
+      return res.json({ code: 1, data: rows[0] });
+    } else {
+      return res.json({ code: 0, message: 'User not found.' });
+    }
   } catch (err) {
-    return res.json({ code: -1, message: "Error" });
+    console.error("Error in getProfile:", err);
+    return res.json({ code: -1, message: "Error while fetching user data." });
+  } finally {
+    if (conn) conn.release();
   }
 }
 
@@ -596,22 +584,14 @@ async function fillUserData(req, res) {
 
     const googleId = existingUsers[0].googleId;
 
-    // Validate that Google ID is numeric
-    if (!googleId || isNaN(googleId)) {
-      return res.status(400).json({ 
-        code: 0, 
-        message: "Invalid Google ID format" 
-      });
-    }
-
-    // Update user data - only update existing columns
-    const query = 'UPDATE users SET phoneNo = ?, role = ?, DayOrHos = ? WHERE googleId = ?';
-    const values = [phoneNo, role, DayOrHos, googleId];
+    // Update user data - target userId directly
+    const query = 'UPDATE users SET phoneNo = ?, role = ?, DayOrHos = ? WHERE userId = ?';
+    const values = [phoneNo, role, DayOrHos, userId];
 
     const [result] = await conn.execute(query, values);
 
     if (result.affectedRows > 0) {
-      console.log(`User data updated for User ID ${userId} (Google ID: ${googleId}):`, {
+      console.log(`User data updated for User ID ${userId}:`, {
         phoneNo,
         role,
         DayOrHos
@@ -622,7 +602,6 @@ async function fillUserData(req, res) {
         message: "User data updated successfully",
         data: {
           userId,
-          googleId,
           phoneNo,
           role,
           DayOrHos
@@ -698,7 +677,7 @@ async function getUserDataFromToken(req, res) {
     conn = await db.getConnection();
     console.log("Database connection acquired successfully");
     
-    const query = "SELECT userId, googleId, phoneNo, role, DayOrHos, name, email FROM users WHERE userId = ?";
+    const query = "SELECT userId, googleId, phoneNo, role, DayOrHos, name, email, StudentId FROM users WHERE userId = ?";
     console.log("Executing query:", query);
     console.log("Query parameters:", [userId]);
     
@@ -718,14 +697,6 @@ async function getUserDataFromToken(req, res) {
 
     const userData = users[0];
     console.log("User data found:", userData);
-    console.log("Individual user data fields:");
-    console.log("- userId:", userData.userId);
-    console.log("- googleId:", userData.googleId);
-    console.log("- phoneNo:", userData.phoneNo);
-    console.log("- role:", userData.role);
-    console.log("- DayOrHos:", userData.DayOrHos);
-    console.log("- name:", userData.name);
-    console.log("- email:", userData.email);
 
     const responseData = {
       code: 1,
@@ -737,7 +708,9 @@ async function getUserDataFromToken(req, res) {
         role: userData.role,
         DayOrHos: userData.DayOrHos,
         name: userData.name,
-        email: userData.email
+        email: userData.email,
+        studentId: userData.StudentId || "",
+        StudentId: userData.StudentId || ""
       }
     };
     
@@ -795,17 +768,19 @@ async function editUserData(req, res) {
       role, 
       DayOrHos,
       name,
-      email
+      email,
+      studentId,
+      StudentId
     } = req.body;
     
-    console.log("Extracted values from body:", { phoneNo, role, DayOrHos, name, email });
+    console.log("Extracted values from body:", { phoneNo, role, DayOrHos, name, email, studentId, StudentId });
     
     // Check if at least one field is provided for update
-    if (!phoneNo && !role && !DayOrHos && !name && !email) {
+    if (!phoneNo && !role && !DayOrHos && !name && !email && studentId === undefined && StudentId === undefined) {
       console.log("ERROR: No fields provided for update");
       return res.status(400).json({ 
         code: 0, 
-        message: "At least one field (phoneNo, role, DayOrHos, name, email) is required for update" 
+        message: "At least one field is required for update" 
       });
     }
 
@@ -833,7 +808,7 @@ async function editUserData(req, res) {
     
     // Check if user exists
     const [existingUsers] = await conn.execute(
-      "SELECT userId, googleId FROM users WHERE userId = ?",
+      "SELECT userId FROM users WHERE userId = ?",
       [userId]
     );
 
@@ -844,9 +819,6 @@ async function editUserData(req, res) {
         message: "User not found with this User ID" 
       });
     }
-
-    const googleId = existingUsers[0].googleId;
-    console.log("Found user with googleId:", googleId);
 
     // Build dynamic update query based on provided fields
     const updateFields = [];
@@ -872,10 +844,15 @@ async function editUserData(req, res) {
       updateFields.push('email = ?');
       updateValues.push(email);
     }
+    const sid = studentId !== undefined ? studentId : StudentId;
+    if (sid !== undefined) {
+      updateFields.push('StudentId = ?');
+      updateValues.push(sid);
+    }
     
-    updateValues.push(googleId); // Add googleId for WHERE clause
+    updateValues.push(userId); // Add userId for WHERE clause
     
-    const query = `UPDATE users SET ${updateFields.join(', ')} WHERE googleId = ?`;
+    const query = `UPDATE users SET ${updateFields.join(', ')} WHERE userId = ?`;
     console.log("Update query:", query);
     console.log("Update values:", updateValues);
 
@@ -883,11 +860,11 @@ async function editUserData(req, res) {
     console.log("Update result:", result);
 
     if (result.affectedRows > 0) {
-      console.log(`User data updated successfully for User ID ${userId} (Google ID: ${googleId})`);
+      console.log(`User data updated successfully for User ID ${userId}`);
       
       // Fetch updated user data
       const [updatedUsers] = await conn.execute(
-        "SELECT userId, googleId, phoneNo, role, DayOrHos, name, email FROM users WHERE userId = ?",
+        "SELECT userId, googleId, phoneNo, role, DayOrHos, name, email, StudentId FROM users WHERE userId = ?",
         [userId]
       );
       
@@ -904,7 +881,9 @@ async function editUserData(req, res) {
           role: updatedUserData.role,
           DayOrHos: updatedUserData.DayOrHos,
           name: updatedUserData.name,
-          email: updatedUserData.email
+          email: updatedUserData.email,
+          studentId: updatedUserData.StudentId || "",
+          StudentId: updatedUserData.StudentId || ""
         }
       };
       

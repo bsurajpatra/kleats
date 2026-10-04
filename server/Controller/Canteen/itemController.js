@@ -10,7 +10,7 @@ async function CanteengetItems(req, res) {
   try {
     const CanteenId = req.payload.CanteenId;
 
-    if (!req.payload.role === 'admin') {
+    if (req.payload?.role !== 'admin') {
       return res.json({ code: -1, message: 'Invalid Token.' });
     }
 
@@ -259,7 +259,7 @@ async function updateItemImages(req, res) {
 
   } catch (err) {
     console.log(err);
-    return res / json({ code: -1, message: err.message });
+    return res.json({ code: -1, message: err.message });
   }
 }
 
@@ -316,7 +316,7 @@ async function addCategory(req, res) {
   try {
     const CanteenId = req.payload.CanteenId;
 
-    if (!req.payload.role === 'admin') {
+    if (req.payload?.role !== 'admin') {
       return res.json({ code: -1, message: 'Invalid Token.' });
     }
 
@@ -335,7 +335,7 @@ async function addCategory(req, res) {
 async function editCategory(req, res) {
   try {
     const CanteenId = req.payload.CanteenId;
-    if (!req.payload.role === 'admin') {
+    if (req.payload?.role !== 'admin') {
       return res.json({ code: -1, message: 'Invalid Token.' });
     }
     const { categoryName, newData } = req.body;

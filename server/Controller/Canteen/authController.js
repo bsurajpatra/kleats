@@ -5,8 +5,7 @@ const bcrypt = require("bcrypt");
 const isProduction = process.env.NODE_ENV === "production";
 
 async function login(req, res) {
-  const conn = await db.getConnection();
-
+  let conn;
   try {
     const { CanteenId, username, identifier, Password, password } = req.body;
     const loginId = CanteenId || username || identifier;
@@ -15,17 +14,16 @@ async function login(req, res) {
 
     // Basic checks
     if (!loginId || !loginPass) {
-      conn.release();
       return res.status(400).json({
         code: -1,
         message: "Canteen ID / Username and Password are required."
       });
     }
 
+    conn = await db.getConnection();
     const query = "SELECT * FROM canteen WHERE CanteenId = ? OR username = ? OR LOWER(CanteenName) = LOWER(?)";
     const [result] = await conn.query(query, [loginId, loginId, loginId]);
     console.log("Query result:", result);
-    conn.release();
 
     if (result.length === 0) {
       return res.status(404).json({
@@ -62,13 +60,6 @@ async function login(req, res) {
       }
     );
 
-    // res.cookie("auth_token_lunchbox_admin", token, {
-    //   httpOnly: true,
-    //   secure: isProduction,
-    //   sameSite: isProduction ? "Strict" : "Lax",
-    //   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    // });
-
     return res.status(200).json({
       code: 1,
       message: "Login Successful",
@@ -77,11 +68,12 @@ async function login(req, res) {
 
   } catch (err) {
     console.error("Login Error:", err);
-    conn.release();
     return res.status(500).json({
       code: -1,
       message: "Internal Server Error"
     });
+  } finally {
+    if (conn) conn.release();
   }
 }
 

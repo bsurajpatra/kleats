@@ -70,7 +70,6 @@ async function createCanteen(req, res) {
     return res.json({ code: 1, message: 'Canteen created successfully', data: { CanteenId: Number(CanteenId), CanteenName, Location, fromTime, ToTime, accessTo, poster } });
   } catch (err) {
     console.error('createCanteen error:', err);
-    if (conn) conn.release();
     // Handle duplicate key
     if (err && err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ code: 0, message: 'CanteenId already exists' });
@@ -126,7 +125,6 @@ async function updateCanteen(req, res) {
     return res.json({ code: 1, message: 'Canteen updated successfully', data: json });
   } catch (err) {
     console.error('updateCanteen error:', err);
-    if (conn) conn.release();
     return res.status(500).json({ code: -1, message: 'Internal Server Error' });
   } finally {
     if (conn) conn.release();
@@ -156,7 +154,6 @@ async function getCanteen(req, res) {
     }});
   } catch (err) {
     console.error('getCanteen error:', err);
-    if (conn) conn.release();
     return res.status(500).json({ code: -1, message: 'Internal Server Error' });
   } finally {
     if (conn) conn.release();
@@ -185,7 +182,6 @@ async function listCanteens(req, res) {
     return res.json({ code: 1, data: results });
   } catch (err) {
     console.error('listCanteens error:', err);
-    if (conn) conn.release();
     return res.status(500).json({ code: -1, message: 'Internal Server Error' });
   } finally {
     if (conn) conn.release();
@@ -260,12 +256,10 @@ async function deleteCanteen(req, res) {
     // Delete from MySQL last
     conn = await db.getConnection();
     await conn.query('DELETE FROM canteen WHERE CanteenId = ?', [canteenId]);
-    conn.release();
 
     return res.json({ code: 1, message: 'Canteen deleted successfully', data: { CanteenId: Number(canteenId), removedItems: itemIds.length } });
   } catch (err) {
     console.error('deleteCanteen error:', err);
-    if (conn) conn.release();
     return res.status(500).json({ code: -1, message: 'Internal Server Error' });
   } finally {
     if (conn) conn.release();
