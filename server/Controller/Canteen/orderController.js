@@ -1,4 +1,5 @@
 const db = require("../../Config/mysqlDb.js");
+const orderMailService = require("../../Services/orderMailService");
 
 function safeParse(val) {
   try {
@@ -276,6 +277,13 @@ async function updateOrderStatus(req, res) {
         WHERE orderId = ? AND canteenId = ?`,
       [targetStatus, targetPaymentStatus, order.orderId, canteenId]
     );
+
+    // Send customer delivery confirmation email
+    if (targetPaymentStatus === 'DELIVERED' || String(targetStatus).toLowerCase() === 'completed' || String(targetStatus).toLowerCase() === 'delivered') {
+      orderMailService.sendOrderDeliveredEmail(order.orderId).catch(err => {
+        console.error('[Mail] Failed to send order delivered email from canteen update:', err.message);
+      });
+    }
 
     return res.json({
       code: 1,

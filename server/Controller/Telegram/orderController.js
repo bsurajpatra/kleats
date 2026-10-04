@@ -1,5 +1,6 @@
 const db = require("../../Config/mysqlDb.js");
 const { getCanteenTelegramIds, editMessageText, getTelegramMessageMap } = require('../../Services/telegram');
+const orderMailService = require('../../Services/orderMailService');
 
 function pick(param, fallback) {
   return (param !== undefined && param !== null) ? param : fallback;
@@ -55,6 +56,9 @@ async function orderAction(req, res) {
         [transactionId, order.canteenId]
       );
       didUpdate = true;
+      orderMailService.sendOrderDeliveredEmail(transactionId).catch(err => {
+        console.error('[Mail] Failed to send order delivered email from telegram action:', err.message);
+      });
     } else if (action === 'REFUND' || action === 'REFUNDED') {
       await conn.query(
         `UPDATE orders

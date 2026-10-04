@@ -18,7 +18,7 @@ dotenv.config();
 const app = express();
 
 // Import payment handlers early so we can wire webhook before parsers
-const { handlePaymentResponse, juspayWebhook, cashfreeWebhook } = require('./Controller/User/orderController');
+const { handlePaymentResponse, cashfreeWebhook } = require('./Controller/User/orderController');
 
 // Middleware
 app.use(express.static(path.join(__dirname, 'public')));
@@ -147,7 +147,7 @@ app.post('/api/User/order/handlePaymentResponse', (req, res, next) => {
     next();
 }, handlePaymentResponse);
 
-app.post('/juspay/webhook', juspayWebhook);
+
 
 // Cashfree webhook is registered earlier before body parsers
 
@@ -250,9 +250,13 @@ app.use('*', (req, res) => {
 });
 
 
-// Start HTTP server on port 3000
+// Start Telegram polling to process inline button clicks reliably in any environment
+const { startTelegramPolling } = require('./Services/telegramPolling');
+
+// Start HTTP server on port
 app.listen(PORT, () => {
   console.log(`HTTP server is running on port ${PORT}`);
+  startTelegramPolling();
 });
 
 

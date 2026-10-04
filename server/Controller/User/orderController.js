@@ -1,18 +1,12 @@
 const db = require("../../Config/mysqlDb.js");
-const { Juspay, APIError } = require('expresscheckout-nodejs');
 const crypto = require('crypto');
 const cashfree = require('../../Services/PaymentGateway/cashfree');
-let config = {};
-try {
-    config = require('./config.json');
-} catch (_) {
-    config = {};
-}
 const { getRawCart, clearRawCart } = require('./cartController');
 const { json } = require("body-parser");
 
 const itemRepo=require('../../Services/itemsServices/itemsCRUD.js');
 const telegram = require('../../Services/telegram');
+const orderMailService = require('../../Services/orderMailService');
 
 // FREECANE eligible categories (case-insensitive)
 const FREECANE_ELIGIBLE_CATEGORIES = new Set([
@@ -92,18 +86,21 @@ async function ensureOrderColumnExists(conn, column, typeDDL) {
     }
 }
 
-function formatTelegramMessage({ orderId, name = '', type = '', time = '', itemsText = '', total = '—' }) {
+function formatTelegramMessage({ orderId, name = '', type = '', time = '', itemsText = '', packingCharge = 0, total = '—' }) {
     const lines = [];
     lines.push('🧾 <b>New Order</b>');
     lines.push('');
     if (name) lines.push(`👤 Customer: <b>${name}</b>`);
     lines.push(`🆔 Order: <code>${orderId}</code>`);
-    if (type) lines.push(`🧺 Type: ${type}`);
-    if (time) lines.push(`🕒 Time: ${time}`);
+    if (type) lines.push(`🧺 Type: <b>${type}</b>`);
+    if (time) lines.push(`🕒 Time: <b>${time}</b>`);
     lines.push('');
-    lines.push('Items:');
+    lines.push('<b>Items:</b>');
     lines.push(itemsText || '—');
     lines.push('');
+    if (Number(packingCharge) > 0) {
+        lines.push(`📦 Packaging: <b>₹${Number(packingCharge)}</b>`);
+    }
     lines.push(`💰 Total: <b>₹${total}</b>`);
     return lines.join('\n');
 }
@@ -126,6 +123,10 @@ async function buildItemsSummary(itemsArray = []) {
         } catch (_) {
             // ignore lookup errors
         }
+        // Prioritize order snapshot price if recorded
+        if (it.price !== undefined || it.Price !== undefined) {
+            unitPrice = Number(it.price !== undefined ? it.price : it.Price);
+        }
         const lineTotal = unitPrice * qty;
         total += lineTotal;
         lines.push(`- ${qty} x ${name} — ₹${lineTotal}`);
@@ -133,27 +134,40 @@ async function buildItemsSummary(itemsArray = []) {
     return { itemsText: lines.join('\n'), total };
 }
 
-function computeTotalsFromList(itemsArray = [], { orderType = 'dinein', parcelPrice = 0, coupons = [] } = {}) {
+function computeTotalsFromList(itemsArray = [], { orderType = 'dinein', parcelPrice = 0, coupons = [], fallbackItemsTotal = 0 } = {}) {
     // Compute using stored price in items list to match charged amount
     const type = normalizeOrderType(orderType);
     let itemsTotal = 0;
     let totalQty = 0;
     for (const it of itemsArray) {
         const qty = Number(it.quantity || it.qty || 1);
-        const price = Number(it.price || it.Price || 0);
+        const price = Number(it.price !== undefined ? it.price : (it.Price !== undefined ? it.Price : 0));
         itemsTotal += price * qty;
         totalQty += qty;
     }
+    if (itemsTotal === 0 && fallbackItemsTotal > 0) {
+        itemsTotal = fallbackItemsTotal;
+    }
     const PACKING_CHARGE_PER_ITEM = Number(process.env.PACKING_CHARGE_PER_ITEM || 10);
-    const packingCharge = (type === 'pickup') ? (PACKING_CHARGE_PER_ITEM * totalQty) : 0;
+    const parsedParcel = Number(parcelPrice || 0);
+    const packingCharge = (type === 'pickup') ? (parsedParcel > 0 ? parsedParcel : (PACKING_CHARGE_PER_ITEM * totalQty)) : 0;
     const { hasGLUG, hasFREECANE } = getCouponEffects(coupons);
-    const baseSubtotal = itemsTotal + (parcelPrice || packingCharge); // parcelPrice already persisted for pickup policy
+    const baseSubtotal = Number(itemsTotal) + Number(packingCharge);
     const platformFee = hasGLUG ? 0 : Math.ceil(baseSubtotal * 0.03);
-    // Note: freeCaneCount will be computed precisely (by eligible categories) where needed for messages.
-    // Keep this as totalQty for backward compatibility in totals, but UI will use eligible count instead.
     const freeCaneCount = hasFREECANE ? totalQty : 0;
     const grandTotal = Math.round((baseSubtotal + platformFee) * 100) / 100;
-    return { itemsTotal, totalQty, packingCharge: parcelPrice || packingCharge, platformFee, grandTotal, freeCaneCount, hasGLUG, hasFREECANE };
+    return { 
+        itemsTotal: Math.round(itemsTotal * 100) / 100, 
+        totalQty, 
+        packingCharge: Math.round(packingCharge * 100) / 100, 
+        canteenTotal: Math.round(baseSubtotal * 100) / 100,
+        baseSubtotal: Math.round(baseSubtotal * 100) / 100,
+        platformFee, 
+        grandTotal, 
+        freeCaneCount, 
+        hasGLUG, 
+        hasFREECANE 
+    };
 }
 
 // Compute FREECANE eligible count by hydrating items and checking category membership
@@ -259,25 +273,6 @@ async function countEligibleFreeCane(itemsArray = []) {
 
 
 
-const JUSPAY_MERCHANT_ID = process.env.JUSPAY_MERCHANT_ID || config.MERCHANT_ID || 'dummy_merchant';
-const JUSPAY_BASE_URL = process.env.JUSPAY_BASE_URL || config.BASE_URL || 'https://api.juspay.in';
-const JUSPAY_API_KEY = process.env.JUSPAY_API_KEY || config.API_KEY || 'dummy_api_key';
-const JUSPAY_PAYMENT_PAGE_CLIENT_ID = process.env.JUSPAY_PAYMENT_PAGE_CLIENT_ID || config.PAYMENT_PAGE_CLIENT_ID || 'kleats_payment_page';
-
-let juspay = null;
-try {
-    juspay = new Juspay({
-        merchantId: JUSPAY_MERCHANT_ID,
-        baseUrl: JUSPAY_BASE_URL,
-        apiKey: JUSPAY_API_KEY
-    });
-} catch (e) {
-    console.warn('Juspay initialization warning:', e.message);
-}
-
-// Toggle to use Cashfree instead of Juspay/HDFC
-const USE_CASHFREE = String(process.env.CASHFREE || '').toLowerCase() === 'true';
-
 function generateCode(n) {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let code = '';
@@ -289,12 +284,6 @@ function generateCode(n) {
 
 function makeError(message) {
     return message || 'Something went wrong'
-}
-
-function makeJuspayResponse(successRspFromJuspay) {
-    if (successRspFromJuspay == undefined) return successRspFromJuspay
-    if (successRspFromJuspay.http != undefined) delete successRspFromJuspay.http
-    return successRspFromJuspay
 }
 
 function safeParseJSON(val) {
@@ -475,85 +464,64 @@ async function placeOrder(req, res) {
 
 
 
-        let sessionResponse;
-    if (USE_CASHFREE) {
-            // Cashfree payment link flow
-            // Return URL must be HTTPS and should point to frontend callback
-            // e.g., https://kleats.in/payment/callback?order_id={order_id}
-            // Prefer explicit CASHFREE_RETURN_BASE_URL, else fall back to FRONTEND_URL/config.FRONTEND_URL
-            const returnBaseRaw = process.env.CASHFREE_RETURN_BASE_URL || process.env.FRONTEND_URL || config.FRONTEND_URL || '';
-            const RETURN_BASE = (returnBaseRaw || '').replace(/\/$/, "");
-            if (!RETURN_BASE) {
-                await conn.rollback();
-                return res.status(500).json({ code: 0, message: 'Cashfree return URL base not configured' });
-            }
-            const cfReturnUrl = `${RETURN_BASE}/payment/callback?order_id={order_id}`;
-            // Notify URL (webhook) - keep as provided in env (can be http if needed)
-            const NOTIFY_BASE = (process.env.CASHFREE_NOTIFY_BASE_URL || PUBLIC_BASE_URL).replace(/\/$/, "");
-            const notifyUrl = `${NOTIFY_BASE}/cashfree/webhook`;
-
-            // Fetch customer details for Cashfree (phone/email often required in production)
-            let customerPhone = undefined, customerEmail = undefined, customerName = undefined;
-            try {
-                const [userRows] = await conn.execute(
-                    'SELECT name, email, phoneNo FROM users WHERE userId = ? LIMIT 1',
-                    [userId]
-                );
-                if (userRows && userRows.length) {
-                    const u = userRows[0];
-                    customerPhone = u.phoneNo || undefined;
-                    customerEmail = u.email || undefined;
-                    customerName = u.name || undefined;
-                }
-            } catch (e) {
-                console.warn('Unable to fetch user contact details for Cashfree, proceeding without:', e.message);
-            }
-
-            // Cashfree production typically requires a phone number; in sandbox or if missing, use fallback or req.body.phone
-            if (!customerPhone) {
-                customerPhone = req.body.phone || req.body.phoneNo || '9999999999';
-            }
-
-            console.log('[Cashfree] Using URLs:', { returnUrl: cfReturnUrl, notifyUrl });
-            const cf = await cashfree.createOrder({
-                orderId: transactionId,
-                amount: totalAmount,
-                currency: 'INR',
-                userId,
-                returnUrl: cfReturnUrl,
-                notifyUrl,
-                canteenId: userCart.canteenId,
-                customerPhone,
-                customerEmail,
-                customerName
-            });
-            sessionResponse = {
-                code: 1,
-                provider: 'cashfree',
-                gateway: 'cashfree',
-                payment_link: cf.paymentLink,
-                payment_session_id: cf.paymentSessionId,
-                payment_links: cf.paymentLink ? { web: cf.paymentLink } : undefined,
-                raw: cf.raw
-            };
-        } else {
-            // Juspay/HDFC flow
-            sessionResponse = await juspay.orderSession.create({
-                order_id: transactionId,
-                amount: totalAmount,
-                payment_page_client_id: JUSPAY_PAYMENT_PAGE_CLIENT_ID,                    // [required] shared with you, in config.json or env
-                customer_id: 'user-id:' + userId,                       // [optional] your customer id here
-                action: 'paymentPage',                                          // [optional] default is paymentPage
-                return_url: returnUrl,                                          // [optional] default is value given from dashboard
-                currency: 'INR',
-                udf1: '' + userCart.canteenId,
-                udf2: '' + userId
-            });
+        // Cashfree payment link flow
+        const returnBaseRaw = process.env.CASHFREE_RETURN_BASE_URL || process.env.FRONTEND_URL || '';
+        const RETURN_BASE = (returnBaseRaw || '').replace(/\/$/, "");
+        if (!RETURN_BASE) {
+            await conn.rollback();
+            return res.status(500).json({ code: 0, message: 'Cashfree return URL base not configured' });
         }
+        const cfReturnUrl = `${RETURN_BASE}/payment/callback?order_id={order_id}`;
+        const NOTIFY_BASE = (process.env.CASHFREE_NOTIFY_BASE_URL || PUBLIC_BASE_URL).replace(/\/$/, "");
+        const notifyUrl = `${NOTIFY_BASE}/cashfree/webhook`;
+
+        // Fetch customer details for Cashfree
+        let customerPhone = undefined, customerEmail = undefined, customerName = undefined;
+        try {
+            const [userRows] = await conn.execute(
+                'SELECT name, email, phoneNo FROM users WHERE userId = ? LIMIT 1',
+                [userId]
+            );
+            if (userRows && userRows.length) {
+                const u = userRows[0];
+                customerPhone = u.phoneNo || undefined;
+                customerEmail = u.email || undefined;
+                customerName = u.name || undefined;
+            }
+        } catch (e) {
+            console.warn('Unable to fetch user contact details for Cashfree, proceeding without:', e.message);
+        }
+
+        if (!customerPhone) {
+            customerPhone = req.body.phone || req.body.phoneNo || '9999999999';
+        }
+
+        console.log('[Cashfree] Using URLs:', { returnUrl: cfReturnUrl, notifyUrl });
+        const cf = await cashfree.createOrder({
+            orderId: transactionId,
+            amount: totalAmount,
+            currency: 'INR',
+            userId,
+            returnUrl: cfReturnUrl,
+            notifyUrl,
+            canteenId: userCart.canteenId,
+            customerPhone,
+            customerEmail,
+            customerName
+        });
+        const sessionResponse = {
+            code: 1,
+            provider: 'cashfree',
+            gateway: 'cashfree',
+            payment_link: cf.paymentLink,
+            payment_session_id: cf.paymentSessionId,
+            payment_links: cf.paymentLink ? { web: cf.paymentLink } : undefined,
+            raw: cf.raw
+        };
 
         await conn.commit();
 
-    return res.json(makeJuspayResponse(sessionResponse));
+        return res.json(sessionResponse);
 
 
     } catch (err) {
@@ -655,16 +623,23 @@ async function cashfreeWebhook(req, res) {
                         let name = (urows?.[0]?.name || urows?.[0]?.phoneNo || urows?.[0]?.email || '').toString();
                         if (!name) name = `User ${userId}`;
                         const list = safeParseJSON(items) || [];
-                        const { itemsText } = await buildItemsSummary(list);
+                        const { itemsText, total: itemsSum } = await buildItemsSummary(list);
                         const couponsArr = safeParseJSON(coupons) || [];
-                        const totals = computeTotalsFromList(list, { orderType, parcelPrice, coupons: couponsArr });
+                        const totals = computeTotalsFromList(list, { orderType, parcelPrice, coupons: couponsArr, fallbackItemsTotal: itemsSum });
                         const { hasFREECANE } = getCouponEffects(couponsArr);
                         const eligibleFree = hasFREECANE ? await countEligibleFreeCane(list) : 0;
                         const freebiesLine = eligibleFree > 0 ? `\n+ ${eligibleFree} x Sugarcane Juice — FREE` : '';
                         const couponsLine = (Array.isArray(couponsArr) && couponsArr.length) ? `\nCoupons: ${couponsArr.join(', ')}` : '';
                         const msgItems = `${itemsText}${freebiesLine}${couponsLine}`;
-                        const simpleTime = formatTimeAMPM(deliveryTime);
-                        const msg = formatTelegramMessage({ orderId, name, type: normalizeOrderType(orderType), time: simpleTime, itemsText: msgItems, total: totals.grandTotal });
+                        const msg = formatTelegramMessage({ 
+                            orderId, 
+                            name, 
+                            type: normalizeOrderType(orderType), 
+                            time: simpleTime, 
+                            itemsText: msgItems, 
+                            packingCharge: totals.packingCharge,
+                            total: totals.canteenTotal 
+                        });
                         const apiBase = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
                         const optionsFn = (chatId) => telegram.buildOrderActions({ apiBase, transactionId: orderId, telegramId: chatId });
                         const result = await telegram.sendToCanteenDetailed(canteenId, msg, optionsFn);
@@ -680,6 +655,11 @@ async function cashfreeWebhook(req, res) {
                         } else {
                             console.warn('[TG] cashfreeWebhook: no successful sends; not setting idempotency key');
                         }
+
+                        // Trigger customer email notification for placed order asynchronously
+                        orderMailService.sendOrderPlacedEmail(orderId).catch(err => {
+                            console.error('[Mail] Failed to send order placed email from cashfreeWebhook:', err.message);
+                        });
                     }
                 } catch (e) {
                     console.warn('Telegram notify failed:', e.response?.data || e.message);
@@ -696,10 +676,10 @@ async function cashfreeWebhook(req, res) {
         if (conn) conn.release();
     }
 }
-// Handle the payment return from Juspay/HDFC. Robust to GET/POST and missing fields.
+// Handle the payment return redirect. Robust to GET/POST and missing fields.
 async function handlePaymentResponse(req, res) {
     let conn;
-    const frontendUrl = (process.env.FRONTEND_URL || config.FRONTEND_URL || process.env.PUBLIC_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
+    const frontendUrl = (process.env.FRONTEND_URL || process.env.PUBLIC_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
     try {
         // Extract order and status from query/body
         const q = req.query || {};
@@ -734,6 +714,9 @@ async function handlePaymentResponse(req, res) {
             if (orderDetails.length > 0) {
                 const { userId } = orderDetails[0];
                 clearRawCart(userId);
+                orderMailService.sendOrderPlacedEmail(orderId).catch(err => {
+                    console.error('[Mail] Failed to send order placed email from handlePaymentResponse:', err.message);
+                });
             }
             return res.redirect(`${frontendUrl}/payment-success?orderId=${orderId}&status=${orderStatus}`);
         }
@@ -762,76 +745,7 @@ async function handlePaymentResponse(req, res) {
     }
 }
 
-async function juspayWebhook(req, res) {
-    let conn;
-    try {
-        const jwePayload = req.body;
-        console.log("Juspay Webhook Payload:", jwePayload);
-        const orderId = jwePayload.content.order.order_id;
-        const orderStatus = jwePayload.content.order.status;
-        const canteenId = jwePayload.content.order.udf1;
-        const userId = jwePayload.content.order.udf2;
-        conn = await db.getConnection();
 
-        await conn.query(
-            `UPDATE orders 
-             SET paymentStatus = ? , status='order_confirmed'
-             WHERE transactionId = ?`,
-            [orderStatus, orderId]
-        );
-
-        await conn.commit();
-
-        if (orderStatus === "CHARGED") {
-            clearRawCart(userId);
-
-            try {
-                const [orderDetails] = await conn.execute(
-                    "SELECT orderId, items, orderType, deliveryTime, parcelPrice, coupons FROM orders WHERE transactionId = ?",
-                    [orderId]
-                );
-                if (orderDetails.length) {
-                    const { orderId: oid, items, orderType, deliveryTime, parcelPrice, coupons } = orderDetails[0];
-                    const list = safeParseJSON(items) || [];
-                    const { itemsText } = await buildItemsSummary(list);
-                    const couponsArr = safeParseJSON(coupons) || [];
-                    const totals = computeTotalsFromList(list, { orderType, parcelPrice, coupons: couponsArr });
-                    const simpleTime = formatTimeAMPM(deliveryTime);
-                    let name = '';
-                    try {
-                        const [urows] = await conn.query('SELECT name, email, phoneNo FROM users WHERE userId = ? LIMIT 1', [userId]);
-                        name = (urows?.[0]?.name || urows?.[0]?.phoneNo || urows?.[0]?.email || '').toString();
-                    } catch {}
-                    const { hasFREECANE } = getCouponEffects(couponsArr);
-                    const eligibleFree = hasFREECANE ? await countEligibleFreeCane(list) : 0;
-                    const freebiesLine = eligibleFree > 0 ? `\n+ ${eligibleFree} x Sugarcane Juice — FREE` : '';
-                    const couponsLine = (Array.isArray(couponsArr) && couponsArr.length) ? `\nCoupons: ${couponsArr.join(', ')}` : '';
-                    const msgItems = `${itemsText}${freebiesLine}${couponsLine}`;
-                    const msg = formatTelegramMessage({ orderId, name, type: normalizeOrderType(orderType), time: simpleTime, itemsText: msgItems, total: totals.grandTotal });
-                    const apiBase = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
-                    const optionsFn = (chatId) => telegram.buildOrderActions({ apiBase, transactionId: orderId, telegramId: chatId });
-                    const result = await telegram.sendToCanteenDetailed(canteenId, msg, optionsFn);
-                    console.log('[TG] juspayWebhook result:', JSON.stringify(result));
-                    try {
-                        const entries = (result?.successes || []).map(s => ({ chatId: s.chatId, messageId: s.messageId }));
-                        if (entries.length) telegram.saveTelegramMessageMap(orderId, entries);
-                    } catch (e) { if (process.env.TELEGRAM_DEBUG==='true') console.warn('TG map save failed', e.message); }
-                    const successes = Array.isArray(result?.successes) ? result.successes.length : 0;
-                    if (successes === 0) {
-                        console.warn('[TG] juspayWebhook: no successful sends');
-                    }
-                }
-            } catch (e) {
-                console.warn('Telegram notify (Juspay) failed:', e.message);
-            }
-        }
-
-        res.status(200).send("Webhook received");
-    } catch (error) {
-        console.error("Webhook processing failed:", error);
-        res.status(400).send("Invalid webhook");
-    }
-}
 
 // GET /api/User/payment/cashfree/verify?order_id=CF_ORDER_ID
 const _verifyHits = new Map();
@@ -893,31 +807,48 @@ async function cashfreeVerify(req, res) {
                         let name = (urows?.[0]?.name || urows?.[0]?.phoneNo || urows?.[0]?.email || '').toString();
                         if (!name) name = `User ${userId}`;
                         const list = safeParseJSON(items) || [];
-                        const { itemsText } = await buildItemsSummary(list);
+                        const { itemsText, total: itemsSum } = await buildItemsSummary(list);
                         const couponsArr = safeParseJSON(coupons) || [];
-                        const totals = computeTotalsFromList(list, { orderType, parcelPrice, coupons: couponsArr });
+                        const totals = computeTotalsFromList(list, { orderType, parcelPrice, coupons: couponsArr, fallbackItemsTotal: itemsSum });
                         const { hasFREECANE } = getCouponEffects(couponsArr);
                         const eligibleFree = hasFREECANE ? await countEligibleFreeCane(list) : 0;
                         const freebiesLine = eligibleFree > 0 ? `\n+ ${eligibleFree} x Sugarcane Juice — FREE` : '';
                         const couponsLine = (Array.isArray(couponsArr) && couponsArr.length) ? `\nCoupons: ${couponsArr.join(', ')}` : '';
                         const msgItems = `${itemsText}${freebiesLine}${couponsLine}`;
-                        const simpleTime = formatTimeAMPM(deliveryTime);
-                        const msg = formatTelegramMessage({ orderId, name, type: normalizeOrderType(orderType), time: simpleTime, itemsText: msgItems, total: totals.grandTotal });
+                        const msg = formatTelegramMessage({ 
+                            orderId, 
+                            name, 
+                            type: normalizeOrderType(orderType), 
+                            time: simpleTime, 
+                            itemsText: msgItems, 
+                            packingCharge: totals.packingCharge,
+                            total: totals.canteenTotal 
+                        });
                         const apiBase = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
                         const optionsFn = (chatId) => telegram.buildOrderActions({ apiBase, transactionId: orderId, telegramId: chatId });
-                        const result = await telegram.sendToCanteenDetailed(canteenId, msg, optionsFn);
-                        console.log('[TG] cashfreeVerify result:', JSON.stringify(result));
-                        try {
-                            const entries = (result?.successes || []).map(s => ({ chatId: s.chatId, messageId: s.messageId }));
-                            if (entries.length) telegram.saveTelegramMessageMap(orderId, entries);
-                        } catch (e) { if (process.env.TELEGRAM_DEBUG==='true') console.warn('TG map save failed', e.message); }
-                        const successes = Array.isArray(result?.successes) ? result.successes.length : 0;
-                        if (successes > 0) {
-                            telegram.markTelegramNotified(orderId);
-                        } else {
-                            console.warn('[TG] cashfreeVerify: no successful sends; not setting idempotency key');
-                        }
+                        
+                        // Fire Telegram notification asynchronously without blocking response to user
+                        telegram.sendToCanteenDetailed(canteenId, msg, optionsFn).then(result => {
+                            console.log('[TG] cashfreeVerify result:', JSON.stringify(result));
+                            try {
+                                const entries = (result?.successes || []).map(s => ({ chatId: s.chatId, messageId: s.messageId }));
+                                if (entries.length) telegram.saveTelegramMessageMap(orderId, entries);
+                            } catch (e) { if (process.env.TELEGRAM_DEBUG==='true') console.warn('TG map save failed', e.message); }
+                            const successes = Array.isArray(result?.successes) ? result.successes.length : 0;
+                            if (successes > 0) {
+                                telegram.markTelegramNotified(orderId);
+                            } else {
+                                console.warn('[TG] cashfreeVerify: no successful sends; not setting idempotency key');
+                            }
+                        }).catch(e => {
+                            console.warn('[TG] cashfreeVerify async send error:', e.message);
+                        });
                     }
+
+                    // Trigger customer email notification for placed order asynchronously
+                    orderMailService.sendOrderPlacedEmail(orderId).catch(err => {
+                        console.error('[Mail] Failed to send order placed email from cashfreeVerify:', err.message);
+                    });
                 } catch (e) {
                     console.warn('Telegram notify failed:', e.response?.data || e.message);
                 }
@@ -1154,7 +1085,6 @@ async function getOrderDetailsById(req, res) {
 module.exports = {
     placeOrder,
     handlePaymentResponse,
-    juspayWebhook,
     cashfreeWebhook,
     cashfreeVerify,
     getOrders,
