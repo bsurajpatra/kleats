@@ -34,6 +34,7 @@ type CanteenDetails = {
   accessTo?: string
   poster?: string | null
   packingCharge?: number
+  isOpen?: boolean
 }
 
 type ApiResponse<T> = {
@@ -269,7 +270,9 @@ export default function CanteenPage() {
     return `${baseUrl}${details.poster.startsWith("/") ? details.poster : `/${details.poster}`}`
   }, [details, baseUrl])
 
+  const isStoreLive = details?.isOpen !== false
   const openBadge = useMemo(() => {
+    if (details?.isOpen === false) return "Paused / Closed"
     const status = isOpenNow(details?.fromTime, details?.ToTime)
     if (status === true) return "Open Now"
     if (status === false) return "Closed"

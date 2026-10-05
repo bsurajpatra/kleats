@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { addItem, deleteItem, fetchItemsByCategory, fetchCategories, addCategory, updateCategory, updateItem } from '../api/items.js';
+import { addItem, deleteItem, fetchItemsByCategory, fetchCategories, addCategory, updateCategory, deleteCategory, updateItem } from '../api/items.js';
 import Layout from '../components/Layout';
 import MenuItemCard from '../components/MenuItemCard';
 import { itemAvailability } from '../utils/availability';
 import EditMenuItemModal from '../components/EditMenuItemModal';
 import CategoryCard from '../components/CategoryCard';
 import CategoryEditModal from '../components/CategoryEditModal';
+import MessageBox from '../components/MessageBox';
 
 // --- DUMMY DATA using backend schema ---
 const initialMenuItems = [];
@@ -23,7 +24,23 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
   const [addingCategory, setAddingCategory] = useState(false);
   const [prefetchedCounts, setPrefetchedCounts] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
+  const [msgBox, setMsgBox] = useState(null);
   const fetchedCountsRef = useRef(new Set());
+
+  const showMsg = ({ title, message, type = 'info', confirmText = 'OK', cancelText, onConfirm }) => {
+    setMsgBox({
+      title,
+      message,
+      type,
+      confirmText,
+      cancelText,
+      onConfirm: () => {
+        setMsgBox(null);
+        if (onConfirm) onConfirm();
+      },
+      onCancel: () => setMsgBox(null)
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -85,7 +102,7 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
   // update count for this category
   setCategories(prev => prev.map(c => c.name === name ? { ...c, itemCount: items.length } : c));
     } catch (err) {
-      alert('Fetch items failed: ' + err.message);
+      showMsg({ title: 'Fetch Items Failed', message: err.message, type: 'danger' });
     } finally {
       setLoadingItems(false);
     }
@@ -125,7 +142,7 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
           setCategories(prev => prev.map(c => c.name === newItem.category ? { ...c, itemCount: (c.itemCount || 0) + 1 } : c));
         }
       } catch (err) {
-        alert('Add item failed: ' + err.message);
+        showMsg({ title: 'Add Item Failed', message: err.message, type: 'danger' });
         return;
       }
     } else {
@@ -163,7 +180,7 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
           }));
         }
       } catch (err) {
-        alert('Update item failed: ' + err.message);
+        showMsg({ title: 'Update Item Failed', message: err.message, type: 'danger' });
         return;
       }
     }
@@ -231,14 +248,17 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
 
         handleCloseAllModals();
       } catch (err) {
-        alert('Update category failed: ' + err.message);
+        showMsg({ title: 'Update Category Failed', message: err.message, type: 'danger' });
       } finally {
         setAddingCategory(false);
       }
       return;
     }
     // Adding new
-    if (categories.some(c => c.name.toLowerCase() === catData.name.toLowerCase())) { alert('Category exists'); return; }
+    if (categories.some(c => c.name.toLowerCase() === catData.name.toLowerCase())) {
+      showMsg({ title: 'Category Exists', message: `A category named "${catData.name}" already exists. Please choose a different name.`, type: 'warning' });
+      return;
+    }
     setAddingCategory(true);
     try {
       await addCategory({ name: catData.name, startTime: catData.startTime, endTime: catData.endTime });
@@ -253,10 +273,62 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
       }
       handleCloseAllModals();
     } catch (err) {
-      alert('Add category failed: ' + err.message);
+      showMsg({ title: 'Add Category Failed', message: err.message, type: 'danger' });
     } finally {
       setAddingCategory(false);
     }
+  };
+
+  const handleDeleteCategory = async (categoryOrName) => {
+    const catName = typeof categoryOrName === 'string' ? categoryOrName : categoryOrName?.name;
+    if (!catName) return;
+
+    // Determine current item count from categories state or loaded menu items
+    const catObj = categories.find(c => c.name.toLowerCase() === catName.toLowerCase());
+    const itemsInCat = menuItems.filter(i => (i.category || '').toLowerCase() === catName.toLowerCase());
+    const count = (catObj && typeof catObj.itemCount === 'number') ? catObj.itemCount : itemsInCat.length;
+
+    if (count > 0) {
+      showMsg({
+        title: 'Cannot Delete Category',
+        message: `Category "${catName}" contains ${count} item${count > 1 ? 's' : ''}.\n\nCategories with existing items cannot be deleted. Please delete or reassign all items in this category first.`,
+        type: 'warning',
+        confirmText: 'Understood'
+      });
+      return;
+    }
+
+    showMsg({
+      title: 'Delete Category',
+      message: `Are you sure you want to delete the empty category "${catName}"?\n\nThis action cannot be undone.`,
+      type: 'danger',
+      confirmText: 'Delete Category',
+      cancelText: 'Cancel',
+      onConfirm: async () => {
+        try {
+          setLoadingCategories(true);
+          await deleteCategory(catName);
+
+          // Remove from categories state
+          setCategories(prev => prev.filter(c => c.name.toLowerCase() !== catName.toLowerCase()));
+
+          // If user was currently viewing this category, navigate back to category list
+          if (selectedCategory && selectedCategory.toLowerCase() === catName.toLowerCase()) {
+            setSelectedCategory(null);
+          }
+
+          handleCloseAllModals();
+        } catch (err) {
+          showMsg({
+            title: 'Delete Failed',
+            message: err.message || 'Unable to delete category.',
+            type: 'danger'
+          });
+        } finally {
+          setLoadingCategories(false);
+        }
+      }
+    });
   };
 
   // Build itemsToShow but keep last-known items if server returns empty; also annotate availability
@@ -291,7 +363,15 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
             <p className="text-sm text-gray-500">Loading categories...</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {categories.map(cat => <CategoryCard key={cat.name} category={cat} onSelectCategory={handleSelectCategory} onEdit={(c) => { setEditingCategory(c); setIsCategoryModalOpen(true); }} />)}
+              {categories.map(cat => (
+                <CategoryCard
+                  key={cat.name}
+                  category={cat}
+                  onSelectCategory={handleSelectCategory}
+                  onEdit={(c) => { setEditingCategory(c); setIsCategoryModalOpen(true); }}
+                  onDelete={handleDeleteCategory}
+                />
+              ))}
             </div>
           )}
         </>
@@ -332,10 +412,21 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
       category={editingCategory}
       onClose={handleCloseAllModals}
       onSave={handleSaveCategory}
+      onDelete={handleDeleteCategory}
       loading={addingCategory}
       categoryNames={categories.map(c => c.name)}
     />
   )}
+  <MessageBox
+    isOpen={Boolean(msgBox)}
+    title={msgBox?.title}
+    message={msgBox?.message}
+    type={msgBox?.type}
+    confirmText={msgBox?.confirmText}
+    cancelText={msgBox?.cancelText}
+    onConfirm={msgBox?.onConfirm}
+    onCancel={msgBox?.onCancel}
+  />
     </Layout>
   );
 };

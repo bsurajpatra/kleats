@@ -286,9 +286,10 @@ const SEEDED_CAMPUS_CANTEENS = [
 
 function resolveImageUrl(path?: string | null) {
   if (!path) return "/placeholder.svg"
-  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("/")) return path
+  const clean = path.trim().replace(/^\/+(https?:\/\/)/i, "$1")
+  if (clean.startsWith("http://") || clean.startsWith("https://") || clean.startsWith("/")) return clean
   const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "")
-  return `${base}/${path}`
+  return `${base}/${clean}`
 }
 
 export default function Home() {
@@ -776,8 +777,10 @@ export default function Home() {
               </div>
               <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
                 {canteens.map((canteen) => {
-                  const open = isOpenNow(canteen.fromTime, canteen.ToTime)
-                  const closed = open === false
+                  const isLiveOpen = (canteen as any).isOpen !== false
+                  const timeStatus = isOpenNow(canteen.fromTime, canteen.ToTime)
+                  const open = isLiveOpen && timeStatus !== false
+                  const closed = !open
                   return (
                     <Link href={`/canteen/${canteen.canteenId}`} key={canteen.canteenId} className="min-w-[300px] max-w-[300px] flex-shrink-0" passHref>
                       <motion.div
@@ -796,7 +799,7 @@ export default function Home() {
                                 sizes="300px"
                               />
                               <Badge className={`absolute right-2 top-2 shadow-md ${open === true ? "bg-emerald-600 text-white" : "bg-muted text-foreground"}`}>
-                                {open === true ? "Open Now" : open === false ? "Closed" : "Timing N/A"}
+                                {!isLiveOpen ? "Paused" : open === true ? "Open Now" : "Closed"}
                               </Badge>
                             </div>
                             <div className="p-3.5">

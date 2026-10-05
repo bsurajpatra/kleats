@@ -5,6 +5,7 @@ import Layout from '../components/Layout';
 import LiveOrderFeed from '../components/LiveOrderFeed';
 import TopSellingItems from '../components/TopSellingItems';
 import OrderDetailModal from '../components/OrderDetailModal';
+import { fetchCanteenProfile, updateCanteenProfile } from '../api/profile';
 
 const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
   const [dashboardData, setDashboardData] = useState({
@@ -13,6 +14,42 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
     topSellingItems: []
   });
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [isStoreOpen, setIsStoreOpen] = useState(true);
+  const [isTogglingStore, setIsTogglingStore] = useState(false);
+  const [toastMessage, setToastMessage] = useState(null);
+
+  useEffect(() => {
+    fetchCanteenProfile()
+      .then((data) => {
+        if (data && typeof data.isOpen === 'boolean') {
+          setIsStoreOpen(data.isOpen);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleToggleStoreOpen = async () => {
+    if (isTogglingStore) return;
+    const nextState = !isStoreOpen;
+    setIsStoreOpen(nextState);
+    setIsTogglingStore(true);
+    try {
+      await updateCanteenProfile({ isOpen: nextState });
+      setToastMessage({
+        text: `Live ordering is now ${nextState ? 'ACTIVE' : 'PAUSED'}`,
+        isError: false
+      });
+    } catch (err) {
+      setIsStoreOpen(!nextState); // revert
+      setToastMessage({
+        text: err?.message || 'Failed to update store status',
+        isError: true
+      });
+    } finally {
+      setIsTogglingStore(false);
+      setTimeout(() => setToastMessage(null), 3500);
+    }
+  };
 
   const handleSelectOrder = (order) => {
     const normalized = {
@@ -321,13 +358,55 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
       currentPage={currentPage}
     >
       <div className="space-y-6">
-        {/* Standard Page Header */}
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Dashboard</h1>
-          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
-            Overview of today's kitchen operations, active orders & revenue
-          </p>
+        {/* Standard Page Header with Live Accepting Orders Toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Dashboard</h1>
+            <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+              Overview of today's kitchen operations, active orders & revenue
+            </p>
+          </div>
+
+          {/* Quick Store Open/Close Toggle */}
+          <div className="flex items-center gap-3 bg-white border border-gray-200/80 px-4 py-2.5 rounded-xl shadow-sm self-start sm:self-auto">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${isStoreOpen ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
+                <p className="text-xs font-bold text-gray-800">
+                  {isStoreOpen ? 'Accepting Orders' : 'Ordering Paused'}
+                </p>
+              </div>
+              <p className="text-[11px] text-gray-400">
+                {isStoreOpen ? 'Live ordering active' : 'Click switch to resume'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleToggleStoreOpen}
+              disabled={isTogglingStore}
+              title={isStoreOpen ? 'Pause live incoming orders' : 'Resume live incoming orders'}
+              className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                isStoreOpen ? 'bg-emerald-500' : 'bg-gray-300'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                  isStoreOpen ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
         </div>
+
+        {/* Live Status Toast Banner */}
+        {toastMessage && (
+          <div className={`p-3 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
+            toastMessage.isError ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+          }`}>
+            <span>{toastMessage.text}</span>
+            <button onClick={() => setToastMessage(null)} className="text-gray-400 hover:text-gray-600 font-bold ml-2">×</button>
+          </div>
+        )}
 
         {/* Live Revenue & Metrics Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

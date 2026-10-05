@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 
 // Modal for adding / editing a category: name, startTime, endTime
 // Times are in HH:MM (24-hour format)
-const CategoryEditModal = ({ category, onClose, onSave, loading }) => {
+const CategoryEditModal = ({ category, onClose, onSave, onDelete, loading }) => {
   const [formData, setFormData] = useState({ name: '', startTime: '08:00', endTime: '22:00' });
 
   useEffect(() => {
@@ -118,35 +118,56 @@ const CategoryEditModal = ({ category, onClose, onSave, loading }) => {
           </div>
 
           {/* Action Buttons */}
-          <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-xl transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className={`px-5 py-2 text-xs font-bold text-white rounded-xl shadow-md transition flex items-center gap-2 ${
-                loading
-                  ? 'bg-red-400 cursor-not-allowed'
-                  : 'bg-red-600 hover:bg-red-700 shadow-red-600/20 active:scale-[0.98]'
-              }`}
-            >
-              {loading ? (
-                <>
-                  <svg className="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                  </svg>
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <span>{category ? 'Save Changes' : 'Create Category'}</span>
-              )}
-            </button>
+          <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
+            {category && onDelete ? (
+              <button
+                type="button"
+                onClick={() => onDelete(category)}
+                disabled={loading}
+                title={category.itemCount > 0 ? `Cannot delete: contains ${category.itemCount} item(s)` : "Delete Category"}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition border flex items-center gap-1.5 focus:outline-none focus:ring-2 ${
+                  category.itemCount > 0
+                    ? 'text-gray-400 bg-gray-50 border-gray-200 cursor-not-allowed hover:bg-gray-100 focus:ring-gray-300'
+                    : 'text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200/80 focus:ring-red-500'
+                }`}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
+                </svg>
+                {category.itemCount > 0 ? `Delete (${category.itemCount} items)` : 'Delete Category'}
+              </button>
+            ) : <div />}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-xl transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className={`px-5 py-2 text-xs font-bold text-white rounded-xl shadow-md transition flex items-center gap-2 ${
+                  loading
+                    ? 'bg-red-400 cursor-not-allowed'
+                    : 'bg-red-600 hover:bg-red-700 shadow-red-600/20 active:scale-[0.98]'
+                }`}
+              >
+                {loading ? (
+                  <>
+                    <svg className="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                    </svg>
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <span>{category ? 'Save Changes' : 'Create Category'}</span>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </div>

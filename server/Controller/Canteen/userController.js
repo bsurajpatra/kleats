@@ -1,37 +1,31 @@
 const db=require('../../Config/mysqlDb');
 
-async function getUserProfile(req,res) {
-
-  let conn;
-  try{
+async function getUserProfile(req, res) {
+  try {
     const userId = req.query.userId;
+    if (!userId) {
+      return res.status(400).json({ code: 0, message: 'Missing userId parameter' });
+    }
 
-    conn = await db.getConnection();
-    conn.query('select * from users where userId=?', [userId])
-      .then(result => {
-        conn.release();
+    const [rows] = await db.query('SELECT * FROM users WHERE userId = ? LIMIT 1', [userId]);
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ code: 0, message: 'User not found' });
+    }
 
-        const userProfile = {
-          userId: result[0][0].userId,
-          name: result[0][0].name,
-          email: result[0][0].email,
-          phoneNo: result[0][0].phoneNo,
-          cId: result[0][0].cId,
-          role: result[0][0].role,
-          DayOrHos: result[0][0].DayOrHos
-        };
-        return res.status(200).json({ code: 1, data: userProfile });
-      }).catch(err => {
-        console.log(err.message);
-        return res.status(500).json({ code: 0, message: 'Error while fetching user data.' });
-      });
-
-
-  }catch(err){
+    const u = rows[0];
+    const userProfile = {
+      userId: u.userId,
+      name: u.name,
+      email: u.email,
+      phoneNo: u.phoneNo,
+      cId: u.cId,
+      role: u.role,
+      DayOrHos: u.DayOrHos
+    };
+    return res.status(200).json({ code: 1, data: userProfile });
+  } catch (err) {
     console.error('getUserProfile error:', err);
-    return res.status(500).json({code: -1, message: 'Internal Server Error'});
-  }finally {
-    if (conn) conn.release();
+    return res.status(500).json({ code: -1, message: 'Internal Server Error' });
   }
 }
 

@@ -24,6 +24,7 @@ type ApiCanteen = {
   ToTime?: string | null
   accessTo?: string
   poster?: string | null
+  isOpen?: boolean | number
 }
 
 type ApiResponse = {
@@ -104,9 +105,11 @@ export default function CanteensPage() {
         ) : (
           <div className="grid gap-4">
             {filteredCanteens.map((canteen, index) => {
-              const openStatus = isOpenNow(canteen.fromTime, canteen.ToTime)
-              const closed = openStatus === false
-              const badgeText = openStatus === true ? "Open Now" : openStatus === false ? "Closed" : "Hours N/A"
+              const isLiveOpen = canteen.isOpen !== false && canteen.isOpen !== 0
+              const timeStatus = isOpenNow(canteen.fromTime, canteen.ToTime)
+              const openStatus = isLiveOpen && timeStatus !== false
+              const closed = !openStatus
+              const badgeText = !isLiveOpen ? "Paused" : timeStatus === true ? "Open Now" : timeStatus === false ? "Closed" : "Hours N/A"
               const imgSrc = canteen.poster
                 ? (canteen.poster.startsWith("http://") || canteen.poster.startsWith("https://")
                     ? canteen.poster

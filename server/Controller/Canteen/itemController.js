@@ -393,6 +393,24 @@ async function getCategoryAll(req, res) {
 }
 
 
+async function deleteCategory(req, res) {
+  try {
+    const CanteenId = req.payload.CanteenId;
+    if (req.payload?.role !== 'admin') {
+      return res.json({ code: -1, message: 'Invalid Token.' });
+    }
+    const categoryName = req.query.categoryName || req.body.categoryName;
+    if (!categoryName || typeof categoryName !== 'string' || categoryName.trim() === '') {
+      return res.json({ code: 0, message: 'Category name is required and must be a non-empty string' });
+    }
+    const result = await itemRepo.deleteCategory(CanteenId, categoryName.trim());
+    return res.json({ code: 1, message: 'Category deleted successfully', data: result });
+  } catch (err) {
+    console.log('deleteCategory error:', err.message);
+    return res.json({ code: -1, message: err.message || 'Internal Server error' });
+  }
+}
+
 module.exports = {
   CanteengetItems,
   deleteItem,
@@ -401,6 +419,7 @@ module.exports = {
   updateItemImages,
   addCategory,
   editCategory,
+  deleteCategory,
   getCategoryCanteen,
   getItemsByCategory,
   getCategoryAll,

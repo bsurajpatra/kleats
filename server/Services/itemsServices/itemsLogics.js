@@ -332,6 +332,50 @@ async function editCategoryCanteen(canteenId, categoryName, newData = {}) {
     }
 }
 
+async function deleteCategory(canteenId, categoryName) {
+    const cid = Number(canteenId);
+    let conn;
+    try {
+        conn = await db.getConnection();
+
+        // 1. Guard check: if category has items, it CANNOT be deleted
+        const [itemRows] = await conn.query(
+            'SELECT COUNT(*) AS itemCount FROM items WHERE canteenId = ? AND LOWER(category) = LOWER(?)',
+            [cid, categoryName]
+        );
+        const itemCount = Number(itemRows[0]?.itemCount || 0);
+        if (itemCount > 0) {
+            throw new Error(`Cannot delete category "${categoryName}" because it contains ${itemCount} item${itemCount > 1 ? 's' : ''}. Please remove or reassign all items first.`);
+        }
+
+        // 2. Clean up category poster if local file
+        try {
+            const [catRows] = await conn.query('SELECT poster FROM categories WHERE canteenId = ? AND LOWER(name) = LOWER(?)', [cid, categoryName]);
+            for (const cat of catRows) {
+                if (cat.poster && typeof cat.poster === 'string' && !cat.poster.startsWith('http')) {
+                    const catImgPath = path.join(__dirname, '../../public', cat.poster);
+                    if (fs.existsSync(catImgPath)) {
+                        try { fs.unlinkSync(catImgPath); } catch (_) {}
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('Error cleaning up category poster:', e.message);
+        }
+
+        // 3. Delete category from categories table
+        const [delResult] = await conn.query('DELETE FROM categories WHERE canteenId = ? AND LOWER(name) = LOWER(?)', [cid, categoryName]);
+        if (delResult.affectedRows === 0) {
+            throw new Error(`Category "${categoryName}" not found.`);
+        }
+
+        invalidateCache();
+        return true;
+    } finally {
+        if (conn) conn.release();
+    }
+}
+
 async function getCategoryCanteen(canteenId) {
     const cid = Number(canteenId);
     let conn;
@@ -437,6 +481,7 @@ module.exports = {
     getItemsByCategory,
     getCategoryAll,
     editCategoryCanteen,
+    deleteCategory,
     getCategoryCanteen,
     getAllCategoriesForCanteen,
     getItemIdsByCategoryInCanteen,

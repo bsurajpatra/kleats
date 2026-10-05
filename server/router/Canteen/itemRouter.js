@@ -12,6 +12,8 @@ router.post('/add',controller.addItem);
 router.patch('/updateImages',controller.updateItemImages);
 router.post('/add-category',controller.addCategory);
 router.post('/edit-category',controller.editCategory);
+router.delete('/delete-category',controller.deleteCategory);
+router.post('/delete-category',controller.deleteCategory);
 router.get('/categories', controller.getCategoryCanteen);
 router.get('/items-by-category', controller.getItemsByCategory);
 router.get('/get-category-all',controller.getCategoryAll);

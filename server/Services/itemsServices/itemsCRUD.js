@@ -272,6 +272,14 @@ async function getAllCategoriesGlobal() {
     }
 }
 
+async function deleteCategory(canteenId, categoryName) {
+    try {
+        return await itemRepo.deleteCategory(canteenId, categoryName);
+    } catch (err) {
+        throw err;
+    }
+}
+
 module.exports = {
     addItem,
     deleteItem,
@@ -281,6 +289,7 @@ module.exports = {
     getCanteenDataById,
     getCanteenItemsIds,
     addCategory,
+    deleteCategory,
     getItemsByCategory,
     editCategoryCanteen,
     getCategoryCanteen,

@@ -60,8 +60,10 @@ export async function deleteItem(id) {
 
 export function buildImageUrl(path) {
   if (!path) return '';
+  const clean = String(path).trim().replace(/^\/+(https?:\/\/)/i, '$1');
+  if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
   const base = (import.meta.env.VITE_API_BASE_URL || import.meta.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
-  return path.startsWith('http') ? path : base + path;
+  return clean.startsWith('/') ? `${base}${clean}` : `${base}/${clean}`;
 }
 
 export async function fetchItemsByCategory(category) {
@@ -317,3 +319,39 @@ export async function updateCategory(originalName, { name, startTime, endTime })
   }
   return data.data;
 }
+
+// Delete category and cleanup associated local cache
+export async function deleteCategory(categoryName) {
+  if (!categoryName) throw new Error('Category name required');
+  const token = getToken();
+  const res = await fetch(getBase() + `/api/Canteen/item/delete-category?categoryName=${encodeURIComponent(categoryName)}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: token || ''
+    },
+    body: JSON.stringify({ categoryName })
+  });
+  const text = await res.text();
+  let data;
+  try { data = text ? JSON.parse(text) : {}; } catch { throw new Error('Invalid JSON: ' + text); }
+  if (!res.ok || data.code !== 1) {
+    throw new Error(data?.message || `Delete category failed: status=${res.status}`);
+  }
+
+  // Clear local caches for this category
+  try {
+    localStorage.removeItem(`kleats:items:${categoryName}`);
+    const cachedCats = localStorage.getItem('kleats:categories');
+    if (cachedCats) {
+      const parsed = JSON.parse(cachedCats);
+      const filtered = parsed.filter(c => c.name.toLowerCase() !== categoryName.toLowerCase());
+      localStorage.setItem('kleats:categories', JSON.stringify(filtered));
+    }
+  } catch (e) {
+    // Ignore local storage error
+  }
+
+  return data;
+}
+

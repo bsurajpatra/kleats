@@ -1,14 +1,13 @@
 const mysql=require("mysql2/promise")
 
 const connection = mysql.createPool({
-  host: process.env.mysql_host,
+  host: process.env.mysql_host || '127.0.0.1',
+  port: Number(process.env.mysql_port) || 3306,
   database: process.env.mysql_database,
   user: process.env.mysql_user,
   password: process.env.mysql_password,
   waitForConnections: true,
   connectionLimit: 25,
-  maxIdle: 10,
-  idleTimeout: 60000,
   enableKeepAlive: true,
   keepAliveInitialDelay: 10000,
   timezone: '+05:30',

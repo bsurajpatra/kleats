@@ -5,15 +5,13 @@ const bcrypt = require('bcrypt');
 const { refreshTelegramIdsCache, normalizeTelegramIds } = require('../../Services/telegram.js');
 
 async function getCanteenProfile(req, res) {
-  let conn;
   try {
     const CanteenId = req.payload?.CanteenId;
     if (!CanteenId) {
       return res.status(401).json({ code: -1, message: 'Unauthorized / CanteenId missing from token' });
     }
 
-    conn = await db.getConnection();
-    const [rows] = await conn.query(
+    const [rows] = await db.query(
       `SELECT CanteenId, username, CanteenName, email, phone, Location, fromTime, ToTime, prepTime, accessTo, isOpen, poster, upiId, packingCharge, telegramIds, telegramOrderNotify 
        FROM canteen WHERE CanteenId = ?`,
       [CanteenId]
@@ -57,13 +55,10 @@ async function getCanteenProfile(req, res) {
   } catch (err) {
     console.error('getCanteenProfile error:', err);
     return res.status(500).json({ code: -1, message: 'Internal Server Error' });
-  } finally {
-    if (conn) conn.release();
   }
 }
 
 async function updateCanteenProfile(req, res) {
-  let conn;
   try {
     const CanteenId = req.payload?.CanteenId;
     if (!CanteenId) {
@@ -153,9 +148,8 @@ async function updateCanteenProfile(req, res) {
       return res.status(400).json({ code: 0, message: 'No valid fields provided for update.' });
     }
 
-    conn = await db.getConnection();
     values.push(CanteenId);
-    await conn.query(`UPDATE canteen SET ${updates.join(', ')} WHERE CanteenId = ?`, values);
+    await db.query(`UPDATE canteen SET ${updates.join(', ')} WHERE CanteenId = ?`, values);
 
     // Refresh telegram cache immediately if telegram settings changed
     if (parsedTgIds !== null || telegramOrderNotify !== undefined) {
@@ -169,13 +163,10 @@ async function updateCanteenProfile(req, res) {
   } catch (err) {
     console.error('updateCanteenProfile error:', err);
     return res.status(500).json({ code: -1, message: 'Internal Server Error' });
-  } finally {
-    if (conn) conn.release();
   }
 }
 
 async function resetCanteenPassword(req, res) {
-  let conn;
   try {
     const CanteenId = req.payload?.CanteenId;
     if (!CanteenId) {
@@ -191,8 +182,7 @@ async function resetCanteenPassword(req, res) {
       return res.status(400).json({ code: 0, message: 'New password must be at least 6 characters long.' });
     }
 
-    conn = await db.getConnection();
-    const [rows] = await conn.query('SELECT password FROM canteen WHERE CanteenId = ?', [CanteenId]);
+    const [rows] = await db.query('SELECT password FROM canteen WHERE CanteenId = ?', [CanteenId]);
     if (!rows || rows.length === 0) {
       return res.status(404).json({ code: -1, message: 'Canteen not found.' });
     }
@@ -210,7 +200,7 @@ async function resetCanteenPassword(req, res) {
     }
 
     const newHash = await bcrypt.hash(String(newPassword).trim(), 10);
-    await conn.query('UPDATE canteen SET password = ? WHERE CanteenId = ?', [newHash, CanteenId]);
+    await db.query('UPDATE canteen SET password = ? WHERE CanteenId = ?', [newHash, CanteenId]);
 
     return res.status(200).json({
       code: 1,
@@ -219,13 +209,10 @@ async function resetCanteenPassword(req, res) {
   } catch (err) {
     console.error('resetCanteenPassword error:', err);
     return res.status(500).json({ code: -1, message: 'Internal Server Error' });
-  } finally {
-    if (conn) conn.release();
   }
 }
 
 async function uploadCanteenPhoto(req, res) {
-  let conn;
   try {
     const CanteenId = req.payload?.CanteenId;
     if (!CanteenId) {
@@ -251,8 +238,7 @@ async function uploadCanteenPhoto(req, res) {
       return res.status(400).json({ code: 0, message: 'No photo file or poster URL provided.' });
     }
 
-    conn = await db.getConnection();
-    await conn.query('UPDATE canteen SET poster = ? WHERE CanteenId = ?', [posterUrl, CanteenId]);
+    await db.query('UPDATE canteen SET poster = ? WHERE CanteenId = ?', [posterUrl, CanteenId]);
 
     return res.status(200).json({
       code: 1,
@@ -262,8 +248,6 @@ async function uploadCanteenPhoto(req, res) {
   } catch (err) {
     console.error('uploadCanteenPhoto error:', err);
     return res.status(500).json({ code: -1, message: 'Failed to upload photo.' });
-  } finally {
-    if (conn) conn.release();
   }
 }
 
