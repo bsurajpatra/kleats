@@ -5,46 +5,49 @@ const path = require('path');
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const USE_CALLBACKS = process.env.TELEGRAM_USE_CALLBACKS !== 'false'; // default true
 
-function parseEnvChatIds() {
-  const raw = process.env.CHAT_ID || '';
-  return raw
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean);
-}
-
 const db = require('../Config/mysqlDb');
 
 const _telegramIdsCache = new Map();
+const _telegramNotifyCache = new Map();
 
 async function refreshTelegramIdsCache() {
   try {
-    const [rows] = await db.query('SELECT CanteenId, telegramIds FROM canteen');
+    const [rows] = await db.query('SELECT CanteenId, telegramIds, telegramOrderNotify FROM canteen');
     for (const r of rows) {
       let ids = [];
       try {
         if (typeof r.telegramIds === 'string') ids = JSON.parse(r.telegramIds);
         else if (Array.isArray(r.telegramIds)) ids = r.telegramIds;
       } catch (_) {}
-      if (Array.isArray(ids) && ids.length) {
-        _telegramIdsCache.set(Number(r.CanteenId), ids);
-      }
+      const cleanIds = Array.isArray(ids) ? ids.map(String).map(s => s.trim()).filter(Boolean) : [];
+      _telegramIdsCache.set(Number(r.CanteenId), cleanIds);
+      _telegramNotifyCache.set(Number(r.CanteenId), r.telegramOrderNotify !== 0 && r.telegramOrderNotify !== false);
     }
   } catch (e) {
-    // fallback gracefully
+    if (process.env.TELEGRAM_DEBUG === 'true') {
+      console.warn('[Telegram] Failed to refresh telegram IDs cache:', e.message);
+    }
   }
 }
 
 // Warm up cache immediately
 refreshTelegramIdsCache().catch(() => {});
 
+function isTelegramOrderNotifyEnabled(canteenId) {
+  const cid = Number(canteenId);
+  if (_telegramNotifyCache.has(cid)) {
+    return _telegramNotifyCache.get(cid);
+  }
+  return true;
+}
+
 function getCanteenTelegramIds(canteenId) {
   const cid = Number(canteenId);
   if (_telegramIdsCache.has(cid)) {
     const ids = _telegramIdsCache.get(cid);
-    if (ids && ids.length) return ids;
+    if (Array.isArray(ids)) return ids;
   }
-  return parseEnvChatIds();
+  return []; // NEVER fall back to .env CHAT_ID
 }
 
 async function sendMessage(chatId, text, options = {}) {
@@ -87,6 +90,12 @@ async function answerCallbackQuery(callbackQueryId, text, showAlert = false) {
 }
 
 async function sendToCanteen(canteenId, text, options) {
+  if (!isTelegramOrderNotifyEnabled(canteenId)) {
+    if (process.env.TELEGRAM_DEBUG === 'true') {
+      console.log(`Telegram notifications disabled for canteen ${canteenId} (opted out).`);
+    }
+    return { sent: 0, optedOut: true };
+  }
   const ids = getCanteenTelegramIds(canteenId);
   if (!ids.length) return { sent: 0 };
   let count = 0;
@@ -105,7 +114,19 @@ async function sendToCanteen(canteenId, text, options) {
 
 // options can be an object applied for all or a function(chatId) => options
 async function sendToCanteenDetailed(canteenId, text, options) {
+  if (!isTelegramOrderNotifyEnabled(canteenId)) {
+    if (process.env.TELEGRAM_DEBUG === 'true') {
+      console.log(`Telegram notifications disabled for canteen ${canteenId} (opted out).`);
+    }
+    return { successes: [], failures: [], optedOut: true };
+  }
   const ids = getCanteenTelegramIds(canteenId);
+  if (!ids.length) {
+    if (process.env.TELEGRAM_DEBUG === 'true') {
+      console.log(`[Telegram] No Telegram ID configured in portal for canteen ${canteenId}. Skipping.`);
+    }
+    return { ids: [], successes: [], failures: [], noRecipients: true };
+  }
   const successes = [];
   const failures = [];
   for (const id of ids) {
@@ -188,7 +209,8 @@ module.exports = {
   saveTelegramMessageMap,
   getTelegramMessageMap,
   isTelegramNotified,
-  markTelegramNotified
+  markTelegramNotified,
+  refreshTelegramIdsCache
 };
 
 

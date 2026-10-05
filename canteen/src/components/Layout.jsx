@@ -68,10 +68,30 @@ const Layout = ({ children, metrics, onLogout, navigateTo, currentPage }) => {
             </div>
           </div>
 
-          {/* Right side: small live status dot */}
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-            <span className="text-xs text-gray-400 font-medium hidden sm:block">Live</span>
+          {/* Right side: Canteen Profile Badge & live status */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-100">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[11px] font-bold text-emerald-700 hidden sm:inline">Portal Active</span>
+            </div>
+
+            <button
+              onClick={() => handleNavigate('profile')}
+              title="Canteen Settings & Profile"
+              className="flex items-center gap-2 p-1 pl-2.5 pr-2 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 transition-colors"
+            >
+              <span className="text-xs font-bold text-gray-700 hidden md:inline">
+                {profile?.CanteenName || 'Profile'}
+              </span>
+              <div className="w-7 h-7 rounded-lg overflow-hidden bg-red-100 border border-red-200 flex-shrink-0">
+                <img
+                  src={profile?.poster || '/KL-eats.png'}
+                  alt="Profile"
+                  className="w-full h-full object-cover"
+                  onError={(e) => { e.target.src = '/KL-eats.png'; }}
+                />
+              </div>
+            </button>
           </div>
         </header>
 

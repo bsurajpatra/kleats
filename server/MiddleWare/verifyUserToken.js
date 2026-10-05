@@ -17,7 +17,8 @@ const verifyToken = (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, SECRET_KEY);
+    const secret = process.env.SECRET_KEY || SECRET_KEY || "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    const decoded = jwt.verify(token, secret);
     req.payload = decoded;
     next();
   } catch (error) {

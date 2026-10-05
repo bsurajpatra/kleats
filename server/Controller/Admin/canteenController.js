@@ -1,6 +1,7 @@
 const db = require('../../Config/mysqlDb');
 const fs = require('fs');
 const path = require('path');
+const bcrypt = require('bcrypt');
 
 function ensureCanteenJson(canteen) {
   const filePath = path.join(__dirname, `../../Data/${canteen.CanteenId}.json`);
@@ -38,8 +39,9 @@ async function createCanteen(req, res) {
       return res.status(400).json({ code: 0, message: 'CanteenId, password, CanteenName, Location are required' });
     }
 
+    const hashedPassword = await bcrypt.hash(password, 10);
     conn = await db.getConnection();
-    await conn.query('INSERT INTO canteen (CanteenId, password, CanteenName, Location) VALUES (?, ?, ?, ?)', [CanteenId, password, CanteenName, Location]);
+    await conn.query('INSERT INTO canteen (CanteenId, password, CanteenName, Location) VALUES (?, ?, ?, ?)', [CanteenId, hashedPassword, CanteenName, Location]);
 
     // Handle poster upload
     let poster = posterUrl;
@@ -88,7 +90,16 @@ async function updateCanteen(req, res) {
 
     const upDb = {};
     const allowedDb = ['password', 'CanteenName', 'Location'];
-    for (const k of allowedDb) if (req.body[k] !== undefined) upDb[k] = req.body[k];
+    for (const k of allowedDb) {
+      if (req.body[k] !== undefined) {
+        if (k === 'password') {
+          const rawPass = String(req.body[k]);
+          upDb[k] = (rawPass.startsWith('$2a$') || rawPass.startsWith('$2b$')) ? rawPass : await bcrypt.hash(rawPass, 10);
+        } else {
+          upDb[k] = req.body[k];
+        }
+      }
+    }
 
     conn = await db.getConnection();
     if (Object.keys(upDb).length > 0) {

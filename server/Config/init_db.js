@@ -2,6 +2,7 @@ const mysql = require('mysql2/promise');
 const path = require('path');
 const dotenv = require('dotenv');
 const fs = require('fs');
+const bcrypt = require('bcrypt');
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
@@ -752,6 +753,7 @@ async function resetDatabase() {
 
   // 5. Seed Canteens and Admin Logins
   for (const c of CANTEENS_SEED) {
+    const hashedPassword = (c.password.startsWith('$2a$') || c.password.startsWith('$2b$')) ? c.password : bcrypt.hashSync(c.password, 10);
     await db.query(`
       INSERT INTO canteen (CanteenId, username, password, CanteenName, Location, fromTime, ToTime, accessTo, poster)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -764,7 +766,7 @@ async function resetDatabase() {
         ToTime = VALUES(ToTime),
         accessTo = VALUES(accessTo),
         poster = VALUES(poster);
-    `, [c.CanteenId, c.username, c.password, c.CanteenName, c.Location, c.fromTime, c.ToTime, c.accessTo, c.poster]);
+    `, [c.CanteenId, c.username, hashedPassword, c.CanteenName, c.Location, c.fromTime, c.ToTime, c.accessTo, c.poster]);
   }
   console.log('5 Canteens and Admin Logins seeded into database.');
 

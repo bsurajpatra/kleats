@@ -34,11 +34,15 @@ async function login(req, res) {
 
     const canteen = result[0];
 
-    let passwordMatches = loginPass === canteen.password;
-    if (!passwordMatches && canteen.password && canteen.password.startsWith('$2')) {
-      try {
-        passwordMatches = await bcrypt.compare(loginPass, canteen.password);
-      } catch (e) {}
+    let passwordMatches = false;
+    if (canteen.password && (canteen.password.startsWith('$2a$') || canteen.password.startsWith('$2b$') || canteen.password.startsWith('$2y$'))) {
+      passwordMatches = await bcrypt.compare(loginPass, canteen.password);
+    } else {
+      passwordMatches = loginPass === canteen.password;
+      if (passwordMatches) {
+        const hashed = await bcrypt.hash(loginPass, 10);
+        await conn.query('UPDATE canteen SET password = ? WHERE CanteenId = ?', [hashed, canteen.CanteenId]);
+      }
     }
 
     if (!passwordMatches) {

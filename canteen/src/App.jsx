@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import MenuPage from './pages/MenuPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import TimingsPage from './pages/TimingsPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 
 
 // --- Main App Component ---
@@ -50,6 +51,8 @@ export default function App() {
         return <OrdersPage onLogout={handleLogout} navigateTo={navigateTo} currentPage={currentPage} />;
       case 'timings':
         return <TimingsPage onLogout={handleLogout} navigateTo={navigateTo} currentPage={currentPage} />;
+      case 'profile':
+        return <ProfilePage onLogout={handleLogout} navigateTo={navigateTo} currentPage={currentPage} />;
       default:
         return <DashboardPage onLogout={handleLogout} navigateTo={navigateTo} currentPage={currentPage} />;
     }
