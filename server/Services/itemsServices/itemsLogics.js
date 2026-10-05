@@ -131,6 +131,7 @@ async function loadCanteenDataById(canteenId) {
             ToTime: cRow.ToTime || '22:00',
             accessTo: cRow.accessTo || 'ALL',
             poster: cRow.poster || '',
+            packingCharge: Number(cRow.packingCharge !== null && cRow.packingCharge !== undefined ? cRow.packingCharge : 10),
             category: categoriesList,
             item: itemsDict
         };

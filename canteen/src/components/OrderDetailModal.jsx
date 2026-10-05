@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatOrderDateTime } from '../utils/timeUtils';
 
 const OrderDetailModal = ({ order, onClose, onComplete, onCancel, onStatusChange }) => {
   if (!order) return null;
@@ -26,6 +27,26 @@ const OrderDetailModal = ({ order, onClose, onComplete, onCancel, onStatusChange
     return order.status || order.paymentStatus || 'Pending';
   };
 
+  const placedTime =
+    order.orderTime ||
+    order.order_time ||
+    order.placedAt ||
+    order.placed_at ||
+    order.createdAt ||
+    order.created_at ||
+    order.date ||
+    order.raw?.orderTime ||
+    order.raw?.order_time ||
+    order.raw?.createdAt ||
+    null;
+
+  const expectedTime =
+    order.deliveryTime ||
+    order.delivery_time ||
+    order.expectedDeliveryTime ||
+    order.raw?.deliveryTime ||
+    null;
+
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex justify-center items-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden">
@@ -39,10 +60,8 @@ const OrderDetailModal = ({ order, onClose, onComplete, onCancel, onStatusChange
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`px-2.5 py-1 text-xs font-semibold rounded-lg ${
-              isPickup ? 'bg-orange-50 text-orange-700' : 'bg-purple-50 text-purple-700'
-            }`}>
-              {isPickup ? 'Pickup' : 'Dine-in'}
+            <span className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 text-gray-700 border border-gray-200">
+              {isPickup ? 'Pickup / Takeaway' : 'Dine-in'}
             </span>
             <button
               onClick={onClose}
@@ -56,7 +75,7 @@ const OrderDetailModal = ({ order, onClose, onComplete, onCancel, onStatusChange
         </div>
 
         {/* Body */}
-        <div className="px-6 py-5 space-y-5 max-h-[60vh] overflow-y-auto">
+        <div className="px-6 py-5 space-y-4 max-h-[60vh] overflow-y-auto">
 
           {/* Customer + Status row */}
           <div className="flex items-center justify-between">
@@ -67,6 +86,27 @@ const OrderDetailModal = ({ order, onClose, onComplete, onCancel, onStatusChange
             <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${getStatusStyle()}`}>
               {getStatusLabel()}
             </span>
+          </div>
+
+          {/* Order Schedule & Timings */}
+          <div className="grid grid-cols-2 gap-3 p-3.5 bg-gray-50 border border-gray-100 rounded-xl">
+            <div>
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                Order Placed
+              </p>
+              <p className="text-xs font-bold text-gray-900 leading-snug">
+                {formatOrderDateTime(placedTime)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                Target {isPickup ? 'Pickup' : 'Dining'}
+              </p>
+              <p className="text-xs font-bold text-gray-900 leading-snug">
+                {expectedTime ? formatOrderDateTime(expectedTime) : 'As soon as ready'}
+              </p>
+            </div>
           </div>
 
           {/* Items */}
@@ -91,6 +131,14 @@ const OrderDetailModal = ({ order, onClose, onComplete, onCancel, onStatusChange
               )}
             </div>
           </div>
+
+          {/* Packaging charge if pickup */}
+          {Number(order.parcelPrice) > 0 && (
+            <div className="flex items-center justify-between py-2 border-t border-gray-100 text-xs">
+              <span className="text-gray-600 font-medium">📦 Packaging Charge</span>
+              <span className="font-semibold text-gray-900">₹{Number(order.parcelPrice).toFixed(2)}</span>
+            </div>
+          )}
 
           {/* Total */}
           <div className="flex items-center justify-between pt-3 border-t border-gray-100">

@@ -83,3 +83,47 @@ export function toInputTime24(t) {
   }
   return '08:00';
 }
+
+export function formatOrderDateTime(val) {
+  if (!val) return '—';
+  if (typeof val === 'string' && /^\d{1,2}:\d{2}(\s*(AM|PM))?$/i.test(val.trim())) {
+    return formatTime12(val.trim());
+  }
+  const safeVal = typeof val === 'string' && val.includes(' ') && !val.includes('T') ? val.replace(' ', 'T') : val;
+  const d = new Date(safeVal);
+  if (isNaN(d.getTime())) return String(val);
+  
+  const datePart = d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+  const timePart = d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+  return `${datePart}, ${timePart}`;
+}
+
+export function formatDateTimeSplit(val) {
+  if (!val) return { date: '—', time: '' };
+  if (typeof val === 'string' && /^\d{1,2}:\d{2}(\s*(AM|PM))?$/i.test(val.trim())) {
+    return { date: 'Today', time: formatTime12(val.trim()) };
+  }
+  const safeVal = typeof val === 'string' && val.includes(' ') && !val.includes('T') ? val.replace(' ', 'T') : val;
+  const d = new Date(safeVal);
+  if (isNaN(d.getTime())) return { date: String(val), time: '' };
+  
+  const date = d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+  const time = d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+  return { date, time };
+}

@@ -7,6 +7,30 @@ const USE_CALLBACKS = process.env.TELEGRAM_USE_CALLBACKS !== 'false'; // default
 
 const db = require('../Config/mysqlDb');
 
+function normalizeTelegramIds(raw) {
+  if (raw === null || raw === undefined || raw === false) return [];
+  if (Array.isArray(raw)) {
+    return raw.map(x => String(x).trim()).filter(Boolean);
+  }
+  if (typeof raw === 'number') {
+    return [String(raw).trim()];
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.map(x => String(x).trim()).filter(Boolean);
+        }
+      } catch (_) {}
+    }
+    return trimmed.split(/[,\s]+/).map(x => x.replace(/[\[\]"']/g, '').trim()).filter(Boolean);
+  }
+  return [];
+}
+
 const _telegramIdsCache = new Map();
 const _telegramNotifyCache = new Map();
 
@@ -14,12 +38,7 @@ async function refreshTelegramIdsCache() {
   try {
     const [rows] = await db.query('SELECT CanteenId, telegramIds, telegramOrderNotify FROM canteen');
     for (const r of rows) {
-      let ids = [];
-      try {
-        if (typeof r.telegramIds === 'string') ids = JSON.parse(r.telegramIds);
-        else if (Array.isArray(r.telegramIds)) ids = r.telegramIds;
-      } catch (_) {}
-      const cleanIds = Array.isArray(ids) ? ids.map(String).map(s => s.trim()).filter(Boolean) : [];
+      const cleanIds = normalizeTelegramIds(r.telegramIds);
       _telegramIdsCache.set(Number(r.CanteenId), cleanIds);
       _telegramNotifyCache.set(Number(r.CanteenId), r.telegramOrderNotify !== 0 && r.telegramOrderNotify !== false);
     }
@@ -48,6 +67,23 @@ function getCanteenTelegramIds(canteenId) {
     if (Array.isArray(ids)) return ids;
   }
   return []; // NEVER fall back to .env CHAT_ID
+}
+
+async function getCanteenTelegramIdsAsync(canteenId) {
+  const cid = Number(canteenId);
+  if (_telegramIdsCache.has(cid)) {
+    return _telegramIdsCache.get(cid) || [];
+  }
+  try {
+    const [rows] = await db.query('SELECT telegramIds, telegramOrderNotify FROM canteen WHERE CanteenId = ? LIMIT 1', [cid]);
+    if (rows && rows.length > 0) {
+      const cleanIds = normalizeTelegramIds(rows[0].telegramIds);
+      _telegramIdsCache.set(cid, cleanIds);
+      _telegramNotifyCache.set(cid, rows[0].telegramOrderNotify !== 0 && rows[0].telegramOrderNotify !== false);
+      return cleanIds;
+    }
+  } catch (_) {}
+  return [];
 }
 
 async function sendMessage(chatId, text, options = {}) {
@@ -96,7 +132,7 @@ async function sendToCanteen(canteenId, text, options) {
     }
     return { sent: 0, optedOut: true };
   }
-  const ids = getCanteenTelegramIds(canteenId);
+  const ids = await getCanteenTelegramIdsAsync(canteenId);
   if (!ids.length) return { sent: 0 };
   let count = 0;
   for (const id of ids) {
@@ -120,7 +156,7 @@ async function sendToCanteenDetailed(canteenId, text, options) {
     }
     return { successes: [], failures: [], optedOut: true };
   }
-  const ids = getCanteenTelegramIds(canteenId);
+  const ids = await getCanteenTelegramIdsAsync(canteenId);
   if (!ids.length) {
     if (process.env.TELEGRAM_DEBUG === 'true') {
       console.log(`[Telegram] No Telegram ID configured in portal for canteen ${canteenId}. Skipping.`);
@@ -205,6 +241,8 @@ module.exports = {
   sendToCanteen,
   sendToCanteenDetailed,
   getCanteenTelegramIds,
+  getCanteenTelegramIdsAsync,
+  normalizeTelegramIds,
   buildOrderActions,
   saveTelegramMessageMap,
   getTelegramMessageMap,

@@ -80,6 +80,7 @@ export default function ProfilePage({ onLogout, navigateTo, currentPage }) {
   const [phone, setPhone] = useState('');
   const [location, setLocation] = useState('');
   const [prepTime, setPrepTime] = useState('15-20 mins');
+  const [packingCharge, setPackingCharge] = useState(10);
   const [isOpen, setIsOpen] = useState(true);
   const [upiId, setUpiId] = useState('');
   const [posterUrl, setPosterUrl] = useState('');
@@ -118,6 +119,7 @@ export default function ProfilePage({ onLogout, navigateTo, currentPage }) {
       setPhone(data.phone || '');
       setLocation(data.Location || '');
       setPrepTime(data.prepTime || '15-20 mins');
+      setPackingCharge(data.packingCharge !== undefined ? data.packingCharge : 10);
       setIsOpen(data.isOpen !== false);
       setUpiId(data.upiId || '');
       setPosterUrl(data.poster || '');
@@ -165,13 +167,32 @@ export default function ProfilePage({ onLogout, navigateTo, currentPage }) {
         upiId,
         fromTime,
         ToTime,
-        telegramId,
-        telegramOrderNotify
+        telegramId: String(telegramId || '').trim(),
+        telegramOrderNotify: Boolean(telegramOrderNotify),
+        packingCharge: Math.max(0, Number(packingCharge) || 0)
       });
       showToast('Profile information updated successfully!');
-      loadProfile();
+      await loadProfile();
     } catch (err) {
       showToast(err.message || 'Failed to update profile.', true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // 1b. Dedicated Telegram Tab Save Handler
+  const handleSaveTelegram = async (e) => {
+    if (e) e.preventDefault();
+    setSaving(true);
+    try {
+      await updateCanteenProfile({
+        telegramId: String(telegramId || '').trim(),
+        telegramOrderNotify: Boolean(telegramOrderNotify)
+      });
+      showToast('Telegram notification settings saved successfully!');
+      await loadProfile();
+    } catch (err) {
+      showToast(err.message || 'Failed to update Telegram settings.', true);
     } finally {
       setSaving(false);
     }
@@ -516,6 +537,31 @@ export default function ProfilePage({ onLogout, navigateTo, currentPage }) {
                   <span className="text-[11px] text-gray-400 mt-1 block">Displayed on student checkout screen</span>
                 </div>
 
+                {/* Parcel / Packaging Charge */}
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                    Parcel / Packaging Charge (₹ per item)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-500 font-bold text-sm">
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value={packingCharge}
+                      onChange={(e) => setPackingCharge(e.target.value)}
+                      placeholder="10"
+                      className="w-full pl-8 pr-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:bg-white focus:border-red-500 focus:ring-2 focus:ring-red-100 outline-none transition"
+                    />
+                  </div>
+                  <span className="text-[11px] text-gray-400 mt-1 block">
+                    Charged per item when students select Pickup / Takeaway (Set 0 for free packaging)
+                  </span>
+                </div>
+
                 {/* Operating Hours Shortcut Notice */}
                 <div className="flex items-center justify-between p-3.5 bg-gray-50 border border-gray-200/80 rounded-xl">
                   <div className="flex items-center gap-2.5">
@@ -576,7 +622,7 @@ export default function ProfilePage({ onLogout, navigateTo, currentPage }) {
 
         {/* --- TAB 2: Telegram Bot Alerts & Orders --- */}
         {activeTab === 'telegram' && (
-          <form onSubmit={handleSaveProfile} className="space-y-6">
+          <form onSubmit={handleSaveTelegram} className="space-y-6">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
               <div className="border-b border-gray-100 pb-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>

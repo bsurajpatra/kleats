@@ -273,9 +273,19 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
     <Layout metrics={dummyMetrics} onLogout={onLogout} navigateTo={navigateTo} currentPage={currentPage}>
       {!selectedCategory ? (
         <>
-          <div className="flex justify-between items-center mb-6">
-            <h1 className="text-2xl font-bold text-gray-800">Menu Categories</h1>
-            <button onClick={() => setIsCategoryModalOpen(true)} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg shadow-sm hover:bg-red-700">+ Add New Category</button>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Menu Items</h1>
+              <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+                Manage food categories, items, pricing and availability
+              </p>
+            </div>
+            <button
+              onClick={() => setIsCategoryModalOpen(true)}
+              className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg shadow-sm hover:bg-red-700 transition-colors self-start sm:self-auto"
+            >
+              + Add New Category
+            </button>
           </div>
           {loadingCategories ? (
             <p className="text-sm text-gray-500">Loading categories...</p>
@@ -287,14 +297,26 @@ const MenuPage = ({ onLogout, navigateTo, currentPage }) => {
         </>
       ) : (
         <>
-          <div className="flex justify-between items-center mb-6">
-            <button onClick={handleBackToCategories} className="flex items-center text-sm font-semibold text-red-600 hover:text-red-700 transition">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
-              Back to Categories
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+            <div>
+              <button
+                onClick={handleBackToCategories}
+                className="text-xs font-semibold text-red-600 hover:text-red-700 transition-colors mb-1 inline-flex items-center"
+              >
+                ← Back to Categories
+              </button>
+              <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">{selectedCategory}</h1>
+              <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+                Manage items, pricing and stock for {selectedCategory}
+              </p>
+            </div>
+            <button
+              onClick={handleAddNewItem}
+              className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg shadow-sm hover:bg-red-700 transition-colors self-start sm:self-auto"
+            >
+              + Add New Item
             </button>
-            <button onClick={handleAddNewItem} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg shadow-sm hover:bg-red-700">+ Add New Item</button>
           </div>
-          <h1 className="text-2xl font-bold text-gray-800 mb-6">{selectedCategory}</h1>
           {loadingItems ? (
             <p className="text-sm text-gray-500">Loading items...</p>
           ) : (

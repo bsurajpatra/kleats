@@ -62,13 +62,15 @@ const generatePdfFromOrders = async (orders, statusLabel = 'All') => {
 };
 
 const generateCsvFromOrders = (orders) => {
-  const headers = ['OrderID', 'Date', 'Customer', 'Status', 'Total'];
+  const headers = ['OrderID', 'Placed At', 'Expected Slot', 'Customer', 'Type', 'Status', 'Total (INR)'];
   const csvContent = [
     headers.join(','),
     ...orders.map(o => [
       o.id,
-      new Date(o.date).toLocaleDateString(),
-      o.customer,
+      `"${o.orderTime || o.date ? new Date(o.orderTime || o.date).toLocaleString('en-IN') : ''}"`,
+      `"${o.deliveryTime ? new Date(o.deliveryTime).toLocaleString('en-IN') : 'Immediate'}"`,
+      `"${o.customer || 'Student'}"`,
+      o.orderType || o.type || 'dinein',
       o.status,
       (o.total || 0).toFixed(2)
     ].join(','))
@@ -213,7 +215,7 @@ const OrdersPage = ({ onLogout, navigateTo, currentPage }) => {
     const status = (o.status ?? 'pending');
     const canteenId = o.canteenId ?? o.canteen_id ?? o.canteen ?? null;
     const orderTime = o.orderTime ?? o.order_time ?? o.order_created ?? o.orderCreated ?? o.createdAt ?? o.created_at ?? o.created ?? o.placedAt ?? o.placed_at ?? o.placed ?? now.toISOString();
-    const deliveryTime = o.deliveryTime ?? o.delivery_time ?? o.updatedAt ?? o.updated_at ?? o.deliveredAt ?? o.delivered_at ?? null;
+    const deliveryTime = o.deliveryTime ?? o.delivery_time ?? o.expectedDeliveryTime ?? null;
     const userId = o.userId ?? o.user_id ?? (o.user && (o.user.id || o.userId)) ?? null;
     const items = parseItemsField(o.items ?? o.orderItems ?? o.itemsJson);
     const orderType = o.orderType ?? o.type ?? 'dinein';
@@ -496,11 +498,11 @@ const OrdersPage = ({ onLogout, navigateTo, currentPage }) => {
       currentPage={currentPage}
     >
       {/* Page Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Order History</h1>
-          <p className="text-sm text-gray-400 mt-0.5">
-            {typeof totalCount === 'number' ? `${totalCount} total orders` : 'All orders'}
+          <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">All Orders</h1>
+          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+            {typeof totalCount === 'number' ? `${totalCount} total orders recorded` : 'All historical and incoming orders'}
           </p>
         </div>
 

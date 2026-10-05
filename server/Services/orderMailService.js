@@ -125,9 +125,8 @@ async function fetchHydratedOrder(orderIdentifier) {
     }
 
     const type = String(order.orderType || 'dinein').toLowerCase();
-    const PACKING_CHARGE_PER_ITEM = Number(process.env.PACKING_CHARGE_PER_ITEM || 10);
     const parsedParcel = Number(order.parcelPrice || 0);
-    const packingCharge = type === 'pickup' ? (parsedParcel > 0 ? parsedParcel : (PACKING_CHARGE_PER_ITEM * totalQty)) : 0;
+    const packingCharge = type === 'pickup' ? parsedParcel : 0;
     const couponsArr = safeParseJSON(order.coupons) || [];
     const hasGLUG = couponsArr.includes('GLUG');
     const hasFREECANE = couponsArr.includes('FREECANE');

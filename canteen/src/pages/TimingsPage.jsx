@@ -91,16 +91,11 @@ const TimingsPage = ({ onLogout, navigateTo, currentPage }) => {
     >
       <div className="max-w-6xl mx-auto space-y-5">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-gray-100">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-red-50 text-red-600">
-                <ClockIcon />
-              </span>
-              <span>Operating Hours & Schedule</span>
-            </h1>
-            <p className="text-xs text-gray-500 mt-1">
-              Configure daily opening and closing hours. Updates reflect automatically on student app menus & landing page.
+            <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Operating Hours</h1>
+            <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+              Configure daily opening and closing hours for canteen operations
             </p>
           </div>
 

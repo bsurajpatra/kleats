@@ -16,11 +16,17 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
 
   const handleSelectOrder = (order) => {
     const normalized = {
+      ...order,
       id: order.id,
+      orderId: order.orderId ?? order.id,
       transactionId: order.transactionId ?? order.transaction_id ?? order.transaction ?? order.txnId ?? null,
       customer: order.customer,
       type: order.type,
-      deliveryTime: order.deliveryTime,
+      orderType: order.orderType || (order.type === 'Parcel' ? 'pickup' : 'dinein'),
+      orderTime: order.orderTime ?? order.date ?? order.createdAt ?? null,
+      deliveryTime: order.deliveryTime ?? order.expectedDeliveryTime ?? null,
+      total: order.total,
+      parcelPrice: order.parcelPrice,
       items: Array.isArray(order.items) ? order.items.map(it => ({
         id: it.itemId ?? it.id ?? Math.random().toString(36).slice(2,8),
         name: it.name ?? it.ItemName ?? `#${it.itemId ?? it.id}`,
@@ -198,7 +204,8 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
 
         const displayStatus = actionableFlag ? 'Preparing' : statusRaw || '';
         const type = /parcel|pickup|takeaway|takeway/i.test(o.orderType || o.type || '') ? 'Parcel' : 'Dine-in';
-        const deliveryTime = o.deliveryTime ?? o.expectedDeliveryTime ?? o.orderTime ?? o.updatedAt ?? null;
+        const orderTime = o.orderTime ?? o.createdAt ?? o.created_at ?? o.placedAt ?? null;
+        const deliveryTime = o.deliveryTime ?? o.expectedDeliveryTime ?? null;
         const rawItems = o.items ?? o.orderItems ?? o.order_items ?? o.cart ?? o.line_items ?? [];
         const items = Array.isArray(rawItems) ? rawItems.map(it => {
           const iid = it.itemId ?? it.id ?? it.ItemId ?? it.ItemID ?? Math.random().toString(36).slice(2,8);
@@ -212,14 +219,23 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
           };
         }) : [];
 
+        const itemsTotal = items.reduce((s, it) => s + (it.price * it.quantity), 0);
+        const parcelPrice = Number(o.parcelPrice || 0);
+        const total = Number(o.totalAmount || o.total || (itemsTotal + parcelPrice));
+
         return {
           id: orderId || `#${o.id || Math.random().toString(36).slice(2,8)}`,
+          orderId: o.orderId ?? orderId,
           transactionId: txn,
           customer,
           status: displayStatus,
           type,
+          orderType: o.orderType || (type === 'Parcel' ? 'pickup' : 'dinein'),
+          orderTime,
           deliveryTime,
           items,
+          total,
+          parcelPrice,
           _actionable: actionableFlag,
         };
       }).filter(o => o._actionable);
@@ -305,6 +321,14 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
       currentPage={currentPage}
     >
       <div className="space-y-6">
+        {/* Standard Page Header */}
+        <div>
+          <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Dashboard</h1>
+          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+            Overview of today's kitchen operations, active orders & revenue
+          </p>
+        </div>
+
         {/* Live Revenue & Metrics Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Today's Revenue */}

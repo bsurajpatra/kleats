@@ -148,9 +148,8 @@ function computeTotalsFromList(itemsArray = [], { orderType = 'dinein', parcelPr
     if (itemsTotal === 0 && fallbackItemsTotal > 0) {
         itemsTotal = fallbackItemsTotal;
     }
-    const PACKING_CHARGE_PER_ITEM = Number(process.env.PACKING_CHARGE_PER_ITEM || 10);
     const parsedParcel = Number(parcelPrice || 0);
-    const packingCharge = (type === 'pickup') ? (parsedParcel > 0 ? parsedParcel : (PACKING_CHARGE_PER_ITEM * totalQty)) : 0;
+    const packingCharge = (type === 'pickup') ? parsedParcel : 0;
     const { hasGLUG, hasFREECANE } = getCouponEffects(coupons);
     const baseSubtotal = Number(itemsTotal) + Number(packingCharge);
     const platformFee = hasGLUG ? 0 : Math.ceil(baseSubtotal * 0.03);
@@ -308,26 +307,33 @@ async function placeOrder(req, res) {
     // Total quantity across all items
     const totalQuantity = cart.reduce((acc, item) => acc + Number(item.quantity || 1), 0);
 
-    // New fee policy:
-    // - Packing charge applies ONLY for pickup, per item
-    // - Platform fee = ceil(3% of base subtotal) unless GLUG coupon is applied
-    const PACKING_CHARGE_PER_ITEM = Number(process.env.PACKING_CHARGE_PER_ITEM || 10);
-    const type = normalizeOrderType(orderType);
-
-    const packingCharge = (type === 'pickup') ? (PACKING_CHARGE_PER_ITEM * totalQuantity) : 0;
-    // base before platform fee
-    const baseSubtotal = itemsTotal + packingCharge;
-    const { hasGLUG } = getCouponEffects(coupons);
-    const platformFee = hasGLUG ? 0 : Math.ceil(baseSubtotal * 0.03);
-
-    // Final amount to charge (rounded to 2 decimals for gateway)
-    let totalAmount = baseSubtotal + platformFee;
-    totalAmount = Math.round(totalAmount * 100) / 100;
-
-    // Persist only packing charge in parcelPrice
-    parcelPrice = packingCharge;
-
         conn = await db.getConnection();
+
+        // Retrieve canteen's specific packaging charge per item from database (flexible per canteen)
+        let canteenPackingRate = 10;
+        try {
+            const [cRows] = await conn.query('SELECT packingCharge FROM canteen WHERE CanteenId = ? LIMIT 1', [userCart.canteenId]);
+            if (cRows && cRows.length > 0 && cRows[0].packingCharge !== null && cRows[0].packingCharge !== undefined) {
+                canteenPackingRate = Number(cRows[0].packingCharge);
+            }
+        } catch (e) {
+            console.warn('[Order] Failed to read canteen packing charge, defaulting to 10:', e.message);
+        }
+
+        const type = normalizeOrderType(orderType);
+        const packingCharge = (type === 'pickup') ? (canteenPackingRate * totalQuantity) : 0;
+        // base before platform fee
+        const baseSubtotal = itemsTotal + packingCharge;
+        const { hasGLUG } = getCouponEffects(coupons);
+        const platformFee = hasGLUG ? 0 : Math.ceil(baseSubtotal * 0.03);
+
+        // Final amount to charge (rounded to 2 decimals for gateway)
+        let totalAmount = baseSubtotal + platformFee;
+        totalAmount = Math.round(totalAmount * 100) / 100;
+
+        // Persist only packing charge in parcelPrice
+        parcelPrice = packingCharge;
+
         await conn.beginTransaction();
 
         const transactionId = `T${generateCode(4)}-${generateCode(4)}-${userId}-${generateCode(6)}`;

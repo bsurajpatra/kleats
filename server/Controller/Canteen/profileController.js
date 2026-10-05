@@ -2,7 +2,7 @@ const db = require('../../Config/mysqlDb.js');
 const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcrypt');
-const { refreshTelegramIdsCache } = require('../../Services/telegram.js');
+const { refreshTelegramIdsCache, normalizeTelegramIds } = require('../../Services/telegram.js');
 
 async function getCanteenProfile(req, res) {
   let conn;
@@ -14,7 +14,7 @@ async function getCanteenProfile(req, res) {
 
     conn = await db.getConnection();
     const [rows] = await conn.query(
-      `SELECT CanteenId, username, CanteenName, email, phone, Location, fromTime, ToTime, prepTime, accessTo, isOpen, poster, upiId, telegramIds, telegramOrderNotify 
+      `SELECT CanteenId, username, CanteenName, email, phone, Location, fromTime, ToTime, prepTime, accessTo, isOpen, poster, upiId, packingCharge, telegramIds, telegramOrderNotify 
        FROM canteen WHERE CanteenId = ?`,
       [CanteenId]
     );
@@ -25,15 +25,8 @@ async function getCanteenProfile(req, res) {
 
     const c = rows[0];
 
-    // Parse telegramIds
-    let tgIds = [];
-    try {
-      if (typeof c.telegramIds === 'string') {
-        tgIds = JSON.parse(c.telegramIds);
-      } else if (Array.isArray(c.telegramIds)) {
-        tgIds = c.telegramIds;
-      }
-    } catch (_) {}
+    // Parse telegramIds with universal normalizer
+    const tgIds = normalizeTelegramIds(c.telegramIds);
 
     const data = {
       CanteenId: Number(c.CanteenId),
@@ -50,6 +43,7 @@ async function getCanteenProfile(req, res) {
       isOpen: c.isOpen !== 0,
       poster: c.poster || '/images/canteens/kl_adda.png',
       upiId: c.upiId || '',
+      packingCharge: Number(c.packingCharge !== null && c.packingCharge !== undefined ? c.packingCharge : 10),
       telegramIds: tgIds,
       telegramId: tgIds.join(', '),
       telegramOrderNotify: c.telegramOrderNotify !== 0
@@ -86,6 +80,7 @@ async function updateCanteenProfile(req, res) {
       prepTime,
       isOpen,
       upiId,
+      packingCharge,
       poster,
       telegramIds,
       telegramId,
@@ -131,6 +126,11 @@ async function updateCanteenProfile(req, res) {
       updates.push('upiId = ?');
       values.push(String(upiId).trim());
     }
+    if (packingCharge !== undefined) {
+      const charge = Math.max(0, Number(packingCharge) || 0);
+      updates.push('packingCharge = ?');
+      values.push(charge);
+    }
     if (poster !== undefined) {
       updates.push('poster = ?');
       values.push(String(poster).trim());
@@ -139,15 +139,9 @@ async function updateCanteenProfile(req, res) {
     let parsedTgIds = null;
     if (telegramIds !== undefined || telegramId !== undefined) {
       const raw = telegramIds !== undefined ? telegramIds : telegramId;
-      if (Array.isArray(raw)) {
-        parsedTgIds = raw.map(x => String(x).trim()).filter(Boolean);
-      } else if (typeof raw === 'string') {
-        parsedTgIds = raw.split(',').map(x => x.trim()).filter(Boolean);
-      }
-      if (parsedTgIds !== null) {
-        updates.push('telegramIds = ?');
-        values.push(JSON.stringify(parsedTgIds));
-      }
+      parsedTgIds = normalizeTelegramIds(raw);
+      updates.push('telegramIds = ?');
+      values.push(JSON.stringify(parsedTgIds));
     }
 
     if (telegramOrderNotify !== undefined) {

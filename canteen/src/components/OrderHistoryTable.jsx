@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getToken } from '../api/auth';
+import { formatOrderDateTime } from '../utils/timeUtils';
 
 // Simple in-memory cache for usernames
 export const usernameCache = new Map();
@@ -125,7 +126,8 @@ const OrderHistoryTable = ({ orders, onSelectOrder }) => {
         <thead>
           <tr className="border-b border-gray-100">
             <th className="pb-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide pl-1">Order</th>
-            <th className="pb-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide">Time</th>
+            <th className="pb-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide">Placed At</th>
+            <th className="pb-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide">Expected Slot</th>
             <th className="pb-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide">Customer</th>
             <th className="pb-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide">Items</th>
             <th className="pb-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wide">Type</th>
@@ -157,19 +159,35 @@ const OrderHistoryTable = ({ orders, onSelectOrder }) => {
               <tr key={order.id || order.orderId || order.transactionId} className="hover:bg-gray-50/60 transition-colors group">
                 {/* Order ID */}
                 <td className="py-3.5 pl-1 pr-4">
-                  <span className="font-mono text-xs text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
+                  <span className="font-mono text-xs text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded font-bold">
                     #{String(order.orderId ?? order.id ?? '').slice(-8) || '—'}
                   </span>
                 </td>
 
-                {/* Time */}
+                {/* Placed At (Date & Time) */}
                 <td className="py-3.5 pr-4 whitespace-nowrap">
-                  <div className="text-gray-800 font-medium">
-                    {order.orderTime ? new Date(order.orderTime).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'}
+                  <div className="text-gray-900 font-semibold text-xs">
+                    {order.orderTime || order.date ? new Date(order.orderTime || order.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                   </div>
-                  <div className="text-gray-400 text-xs">
-                    {order.orderTime ? new Date(order.orderTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : ''}
+                  <div className="text-gray-500 text-[11px] font-medium mt-0.5">
+                    {order.orderTime || order.date ? new Date(order.orderTime || order.date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : ''}
                   </div>
+                </td>
+
+                {/* Expected Slot (User selected Date & Time) */}
+                <td className="py-3.5 pr-4 whitespace-nowrap">
+                  {order.deliveryTime ? (
+                    <div>
+                      <div className="text-gray-900 font-semibold text-xs">
+                        {formatOrderDateTime(order.deliveryTime)}
+                      </div>
+                      <div className="text-gray-400 text-[11px] font-medium mt-0.5">
+                        Selected slot
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-gray-400 text-xs italic">Immediate</span>
+                  )}
                 </td>
 
                 {/* Customer */}
@@ -197,11 +215,7 @@ const OrderHistoryTable = ({ orders, onSelectOrder }) => {
 
                 {/* Type */}
                 <td className="py-3.5 pr-4 whitespace-nowrap">
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-md ${
-                    isPickup
-                      ? 'bg-orange-50 text-orange-700'
-                      : 'bg-purple-50 text-purple-700'
-                  }`}>
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 border border-gray-200">
                     {isPickup ? 'Pickup' : 'Dine-in'}
                   </span>
                 </td>

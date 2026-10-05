@@ -2,6 +2,7 @@ const db = require('../../Config/mysqlDb');
 const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcrypt');
+const { normalizeTelegramIds, refreshTelegramIdsCache } = require('../../Services/telegram.js');
 
 function ensureCanteenJson(canteen) {
   const filePath = path.join(__dirname, `../../Data/${canteen.CanteenId}.json`);
@@ -89,16 +90,25 @@ async function updateCanteen(req, res) {
     if (!canteenId) return res.status(400).json({ code: 0, message: 'Canteen id required' });
 
     const upDb = {};
-    const allowedDb = ['password', 'CanteenName', 'Location'];
+    const allowedDb = ['password', 'CanteenName', 'Location', 'email', 'phone', 'fromTime', 'ToTime', 'prepTime', 'isOpen', 'upiId', 'packingCharge', 'telegramOrderNotify'];
     for (const k of allowedDb) {
       if (req.body[k] !== undefined) {
         if (k === 'password') {
           const rawPass = String(req.body[k]);
           upDb[k] = (rawPass.startsWith('$2a$') || rawPass.startsWith('$2b$')) ? rawPass : await bcrypt.hash(rawPass, 10);
+        } else if (k === 'packingCharge') {
+          upDb[k] = Math.max(0, Number(req.body[k]) || 0);
+        } else if (k === 'telegramOrderNotify' || k === 'isOpen') {
+          upDb[k] = req.body[k] ? 1 : 0;
         } else {
           upDb[k] = req.body[k];
         }
       }
+    }
+
+    if (req.body.telegramIds !== undefined || req.body.telegramId !== undefined) {
+      const raw = req.body.telegramIds !== undefined ? req.body.telegramIds : req.body.telegramId;
+      upDb.telegramIds = JSON.stringify(normalizeTelegramIds(raw));
     }
 
     conn = await db.getConnection();
@@ -106,6 +116,10 @@ async function updateCanteen(req, res) {
       const sets = Object.keys(upDb).map(k => `${k} = ?`).join(', ');
       const vals = Object.values(upDb);
       await conn.query(`UPDATE canteen SET ${sets} WHERE CanteenId = ?`, [...vals, canteenId]);
+
+      if (upDb.telegramIds !== undefined || upDb.telegramOrderNotify !== undefined) {
+        await refreshTelegramIdsCache().catch(() => {});
+      }
     }
 
     // Ensure JSON file exists and load it
@@ -155,13 +169,26 @@ async function getCanteen(req, res) {
     const jsonPath = ensureCanteenJson(rows[0]);
     const json = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
 
+    const r = rows[0];
+    const tgIds = normalizeTelegramIds(r.telegramIds);
+
     return res.json({ code: 1, data: {
-      CanteenName: json.CanteenName || rows[0].CanteenName,
-      Location: json.Location || rows[0].Location,
-      fromTime: json.fromTime || '',
-      ToTime: json.ToTime || '',
-      accessTo: json.accessTo || 'ALL',
-      poster: json.poster || ''
+      CanteenId: r.CanteenId,
+      CanteenName: json.CanteenName || r.CanteenName,
+      Location: json.Location || r.Location,
+      email: r.email || '',
+      phone: r.phone || '',
+      fromTime: json.fromTime || r.fromTime || '',
+      ToTime: json.ToTime || r.ToTime || '',
+      prepTime: r.prepTime || '15-20 mins',
+      accessTo: json.accessTo || r.accessTo || 'ALL',
+      isOpen: r.isOpen !== 0,
+      poster: json.poster || r.poster || '',
+      upiId: r.upiId || '',
+      packingCharge: Number(r.packingCharge !== null && r.packingCharge !== undefined ? r.packingCharge : 10),
+      telegramIds: tgIds,
+      telegramId: tgIds.join(', '),
+      telegramOrderNotify: r.telegramOrderNotify !== 0
     }});
   } catch (err) {
     console.error('getCanteen error:', err);
