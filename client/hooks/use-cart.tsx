@@ -12,6 +12,7 @@ export type CartItem = {
   canteen: string
   image?: string
   packaging?: boolean
+  packingCharge?: number
   category?: string
 }
 
@@ -120,7 +121,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const totalPrice = items.reduce((acc, item) => {
     const itemPrice = item.price * item.quantity
-  const packagingPrice = item.packaging ? 10 * item.quantity : 0
+    const rate = typeof item.packingCharge === 'number' ? item.packingCharge : 10
+    const packagingPrice = item.packaging ? rate * item.quantity : 0
     return acc + itemPrice + packagingPrice
   }, 0)
 

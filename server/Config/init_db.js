@@ -20,55 +20,95 @@ const CANTEENS_SEED = [
     username: 'adda',
     password: 'adda@123',
     CanteenName: 'KL Adda',
+    email: 'adda@kleats.in',
+    phone: '9876543201',
     Location: 'C-Block Ground Floor',
     fromTime: '08:00',
     ToTime: '22:00',
+    prepTime: '15-20 mins',
     accessTo: 'ALL',
-    poster: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=700&auto=format&fit=crop&q=80'
+    isOpen: 1,
+    poster: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=700&auto=format&fit=crop&q=80',
+    upiId: 'kladda@upi',
+    packingCharge: 10.00,
+    telegramIds: '',
+    telegramOrderNotify: 1
   },
   {
     CanteenId: 2,
     username: 'naturals',
     password: 'naturals@123',
     CanteenName: 'Naturals',
+    email: 'naturals@kleats.in',
+    phone: '9876543202',
     Location: 'C-Block 3rd Floor',
     fromTime: '08:30',
     ToTime: '21:30',
+    prepTime: '10-15 mins',
     accessTo: 'ALL',
-    poster: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=700&auto=format&fit=crop&q=80'
+    isOpen: 1,
+    poster: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=700&auto=format&fit=crop&q=80',
+    upiId: 'naturals@upi',
+    packingCharge: 10.00,
+    telegramIds: '',
+    telegramOrderNotify: 1
   },
   {
     CanteenId: 3,
     username: 'uspizza',
     password: 'uspizza@123',
     CanteenName: 'US Pizza',
+    email: 'uspizza@kleats.in',
+    phone: '9876543203',
     Location: 'F Block Ground Floor',
     fromTime: '10:00',
     ToTime: '22:00',
+    prepTime: '20-25 mins',
     accessTo: 'ALL',
-    poster: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=700&auto=format&fit=crop&q=80'
+    isOpen: 1,
+    poster: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=700&auto=format&fit=crop&q=80',
+    upiId: 'uspizza@upi',
+    packingCharge: 15.00,
+    telegramIds: '',
+    telegramOrderNotify: 1
   },
   {
     CanteenId: 4,
     username: 'rice&spice',
     password: 'rice&spice@123',
     CanteenName: 'Rice & Spice Restaurant',
+    email: 'ricespice@kleats.in',
+    phone: '9876543204',
     Location: 'E Block Ground Floor',
     fromTime: '09:00',
     ToTime: '21:30',
+    prepTime: '15-20 mins',
     accessTo: 'ALL',
-    poster: 'https://images.unsplash.com/photo-1552566626-52f8b828add9?w=700&auto=format&fit=crop&q=80'
+    isOpen: 1,
+    poster: 'https://images.unsplash.com/photo-1552566626-52f8b828add9?w=700&auto=format&fit=crop&q=80',
+    upiId: 'ricespice@upi',
+    packingCharge: 10.00,
+    telegramIds: '',
+    telegramOrderNotify: 1
   },
   {
     CanteenId: 5,
     username: 'klmain',
     password: 'klmain@123',
     CanteenName: 'KL Main Canteen',
+    email: 'klmain@kleats.in',
+    phone: '9876543205',
     Location: 'Beside R Block',
     fromTime: '07:30',
     ToTime: '22:30',
+    prepTime: '10-15 mins',
     accessTo: 'ALL',
-    poster: 'https://images.unsplash.com/photo-1567521464027-f127ff144326?w=700&auto=format&fit=crop&q=80'
+    isOpen: 1,
+    poster: 'https://images.unsplash.com/photo-1567521464027-f127ff144326?w=700&auto=format&fit=crop&q=80',
+    upiId: 'klmain@upi',
+    packingCharge: 10.00,
+    telegramIds: '',
+    telegramOrderNotify: 1
   }
 ];
 
@@ -87,6 +127,7 @@ function seedJsonFiles() {
     ToTime: "22:00",
     accessTo: "ALL",
     poster: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=700&auto=format&fit=crop&q=80",
+    packingCharge: 10,
     category: [
       {
         name: "Starters & Snacks",
@@ -198,6 +239,7 @@ function seedJsonFiles() {
     ToTime: "21:30",
     accessTo: "ALL",
     poster: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=700&auto=format&fit=crop&q=80",
+    packingCharge: 10,
     category: [
       {
         name: "Fresh Juices",
@@ -309,6 +351,7 @@ function seedJsonFiles() {
     ToTime: "22:00",
     accessTo: "ALL",
     poster: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=700&auto=format&fit=crop&q=80",
+    packingCharge: 15,
     category: [
       {
         name: "Classic Pizzas",
@@ -397,6 +440,7 @@ function seedJsonFiles() {
     ToTime: "21:30",
     accessTo: "ALL",
     poster: "https://images.unsplash.com/photo-1552566626-52f8b828add9?w=700&auto=format&fit=crop&q=80",
+    packingCharge: 10,
     category: [
       {
         name: "North Indian Meals",
@@ -485,6 +529,7 @@ function seedJsonFiles() {
     ToTime: "22:30",
     accessTo: "ALL",
     poster: "https://images.unsplash.com/photo-1567521464027-f127ff144326?w=700&auto=format&fit=crop&q=80",
+    packingCharge: 10,
     category: [
       {
         name: "South Indian Breakfast & Tiffins",
@@ -742,11 +787,19 @@ async function resetDatabase() {
       username VARCHAR(100) UNIQUE NULL,
       password VARCHAR(255) NOT NULL,
       CanteenName VARCHAR(255) NOT NULL,
+      email VARCHAR(255) NULL,
+      phone VARCHAR(50) NULL,
       Location VARCHAR(255),
       fromTime VARCHAR(50) DEFAULT '08:00',
       ToTime VARCHAR(50) DEFAULT '22:00',
+      prepTime VARCHAR(50) DEFAULT '15-20 mins',
       accessTo VARCHAR(50) DEFAULT 'ALL',
-      poster VARCHAR(255) DEFAULT '/images/canteens/kl_adda.png'
+      isOpen TINYINT(1) DEFAULT 1,
+      poster VARCHAR(255) DEFAULT '/images/canteens/kl_adda.png',
+      upiId VARCHAR(100) NULL,
+      packingCharge DECIMAL(10,2) DEFAULT 10.00,
+      telegramIds TEXT NULL,
+      telegramOrderNotify TINYINT(1) DEFAULT 1
     );
   `);
   console.log('Clean table `canteen` created.');
@@ -755,18 +808,48 @@ async function resetDatabase() {
   for (const c of CANTEENS_SEED) {
     const hashedPassword = (c.password.startsWith('$2a$') || c.password.startsWith('$2b$')) ? c.password : bcrypt.hashSync(c.password, 10);
     await db.query(`
-      INSERT INTO canteen (CanteenId, username, password, CanteenName, Location, fromTime, ToTime, accessTo, poster)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO canteen (
+        CanteenId, username, password, CanteenName, email, phone, Location, 
+        fromTime, ToTime, prepTime, accessTo, isOpen, poster, upiId, 
+        packingCharge, telegramIds, telegramOrderNotify
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         username = VALUES(username),
         password = VALUES(password),
         CanteenName = VALUES(CanteenName),
+        email = VALUES(email),
+        phone = VALUES(phone),
         Location = VALUES(Location),
         fromTime = VALUES(fromTime),
         ToTime = VALUES(ToTime),
+        prepTime = VALUES(prepTime),
         accessTo = VALUES(accessTo),
-        poster = VALUES(poster);
-    `, [c.CanteenId, c.username, hashedPassword, c.CanteenName, c.Location, c.fromTime, c.ToTime, c.accessTo, c.poster]);
+        isOpen = VALUES(isOpen),
+        poster = VALUES(poster),
+        upiId = VALUES(upiId),
+        packingCharge = VALUES(packingCharge),
+        telegramIds = VALUES(telegramIds),
+        telegramOrderNotify = VALUES(telegramOrderNotify);
+    `, [
+      c.CanteenId,
+      c.username,
+      hashedPassword,
+      c.CanteenName,
+      c.email || null,
+      c.phone || null,
+      c.Location,
+      c.fromTime,
+      c.ToTime,
+      c.prepTime || '15-20 mins',
+      c.accessTo,
+      c.isOpen !== undefined ? c.isOpen : 1,
+      c.poster,
+      c.upiId || null,
+      c.packingCharge !== undefined ? c.packingCharge : 10.00,
+      c.telegramIds || '',
+      c.telegramOrderNotify !== undefined ? c.telegramOrderNotify : 1
+    ]);
   }
   console.log('5 Canteens and Admin Logins seeded into database.');
 

@@ -126,9 +126,13 @@ async function loadCanteenDataById(canteenId) {
         const result = {
             canteenId: cid,
             CanteenName: cRow.CanteenName,
+            email: cRow.email || '',
+            phone: cRow.phone || '',
             Location: cRow.Location,
             fromTime: cRow.fromTime || '08:00',
             ToTime: cRow.ToTime || '22:00',
+            prepTime: cRow.prepTime || '15-20 mins',
+            isOpen: cRow.isOpen !== 0,
             accessTo: cRow.accessTo || 'ALL',
             poster: cRow.poster || '',
             packingCharge: Number(cRow.packingCharge !== null && cRow.packingCharge !== undefined ? cRow.packingCharge : 10),

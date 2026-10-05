@@ -143,7 +143,10 @@ export default function CartPage() {
   }, [items, baseUrl])
 
   // Calculate packaging cost and a derived top-level toggle state
-  const packagingCost = items.reduce((total, item) => total + (item.packaging ? 10 * item.quantity : 0), 0)
+  const packagingCost = items.reduce((total, item) => {
+    const rate = typeof item.packingCharge === 'number' ? item.packingCharge : 10
+    return total + (item.packaging ? rate * item.quantity : 0)
+  }, 0)
   const allPackagingOn = items.length > 0 && items.every((i) => !!i.packaging)
 
   // Gateway charge: ceil of 3% of the total (including packaging)
