@@ -308,7 +308,7 @@ export default function PaymentPage() {
               throw new Error("Cashfree is enabled but no payment session was provided.")
             }
 
-            // Generic hosted payment page redirect (works for other gateways like HDFC)
+            // Generic hosted payment page redirect
             if ((data?.payment_links?.web as string | undefined) && typeof window !== "undefined") {
               window.location.href = data.payment_links.web
               return

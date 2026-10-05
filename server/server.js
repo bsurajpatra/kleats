@@ -122,7 +122,7 @@ app.use('/api/User/item',verifyToken,UserItemRouter);
 const UserCartRouter=require('./router/User/cartRouter');
 app.use('/api/User/cart',verifyUserToken,UserCartRouter);
 
-// Payment response handler - no auth required as it's called by HDFC
+// Payment response handler - no auth required for payment callback
 // IMPORTANT: Define these BEFORE the authenticated order routes
 // Handlers already imported above
 

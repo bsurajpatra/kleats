@@ -1,134 +1,144 @@
-const res = require('express/lib/response');
-const itemRepo=require('./itemsLogics');
+const itemRepo = require('./itemsLogics');
+const db = require('../../Config/mysqlDb');
 const fs = require('fs');
 const path = require('path');
 
-async function addItem(params,image) {
-    //const {canteenId,FoodItemName,Description,Price,AvailableFrom,AvailableTo,Quantity,availability,tags}=params;
-    const {ItemName,Description="",Price,ava=true,canteenId,tags=[],category}=params;
+async function addItem(params, image) {
+    const { ItemName, Description = "", Price, ava = true, canteenId, tags = [], category } = params;
+    const cid = Number(canteenId);
+    let startTime = '08:00';
+    let endTime = '22:00';
 
-    let startTime = '';
-    let endTime = '';
+    let conn;
+    try {
+        conn = await db.getConnection();
+        const itemId = await itemRepo.generateIdForItem();
 
-    try{
-        
-        let loadData=await itemRepo.loadCanteenItems(canteenId);
-
-        const itemId=await itemRepo.generateIdForItem();
-
-        if (!loadData.item) {
-            loadData.item = {};
+        let imagePath = null;
+        if (image) {
+            const imageExtension = image.name ? image.name.split('.').pop() : 'png';
+            const uploadDir = path.join(__dirname, '../../public/images/items');
+            if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+            const fileName = `${itemId}.${imageExtension}`;
+            await image.mv(path.join(uploadDir, fileName));
+            imagePath = `/images/items/${fileName}`;
         }
 
-        const imageExtension = image.name.split('.').pop();
-        await image.mv(`public/images/items/${itemId}.${imageExtension}`);
-
-        if (category && loadData.category) {
-            const catObj = loadData.category.find(cat => cat.name && cat.name.toLowerCase() === category.toLowerCase());
-            if (catObj) {
-                startTime = catObj.startTime || '';
-                endTime = catObj.endTime || '';
-
-                loadData.item[itemId]={
-                    ItemId:itemId,
-                    ItemName,
-                    tags,
-                    Description,
-                    Price,
-                    ava,
-                    ImagePath:`/images/items/${itemId}.${imageExtension}`,
-                    category,
-                    startTime,
-                    endTime
-                };
-
-                if (!Array.isArray(catObj.items)) {
-                    catObj.items = [];
-                }
-                catObj.items.push(itemId);
-
-                itemRepo.saveCanteenData(loadData,canteenId,itemId);
-
-                // Return the newly added item
-                return loadData.item[itemId];
+        // Fetch category timing if available
+        if (category) {
+            const [catRows] = await conn.query(
+                'SELECT startTime, endTime FROM categories WHERE canteenId = ? AND LOWER(name) = LOWER(?) LIMIT 1',
+                [cid, category]
+            );
+            if (catRows.length) {
+                startTime = catRows[0].startTime || '08:00';
+                endTime = catRows[0].endTime || '22:00';
             }
         }
 
-        throw new Error('Category not found');
-    
-    }catch(err){
+        await conn.query(`
+            INSERT INTO items (itemId, canteenId, category, itemName, description, price, isAvailable, imagePath, startTime, endTime, tags)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+            itemId,
+            cid,
+            category || 'General',
+            ItemName,
+            Description,
+            Number(Price || 0),
+            Boolean(ava !== false),
+            imagePath,
+            startTime,
+            endTime,
+            JSON.stringify(tags || [])
+        ]);
+
+        itemRepo.invalidateCache();
+        return await getItemById(itemId);
+    } catch (err) {
+        throw err;
+    } finally {
+        if (conn) conn.release();
+    }
+}
+
+async function deleteItem(canteenId, ItemId) {
+    try {
+        await itemRepo.deleteItemWithItemId(canteenId, ItemId);
+    } catch (err) {
         throw err;
     }
 }
 
-async function deleteItem(canteenId,ItemId) {
-    try{
-        await itemRepo.deleteItemWithItemId(canteenId,ItemId);
-    }catch(err){
+async function updateItem(canteenId, ItemId, image, newData) {
+    try {
+        return await itemRepo.updateData(canteenId, ItemId, image, newData);
+    } catch (err) {
         throw err;
     }
-}
-
-async function updateItem(canteenId,ItemId,image,newData) {
-
-    try{
-        await itemRepo.updateData(canteenId,ItemId,image,newData);
-        
-        return await module.exports.getItemById(ItemId);
-    }catch(err){
-        throw err;
-    }
-    
 }
 
 async function getItemById(ItemId) {
-    try{
+    try {
         return await itemRepo.loadItemById(ItemId);
-    }catch(err){
+    } catch (err) {
         throw err;
     }
-    
 }
 
-// Fetch multiple items by their IDs. Returns an array of item objects.
+// Fetch multiple items by their IDs using optimized single query
 async function getItemsByIds(itemIds = []) {
     try {
         if (!Array.isArray(itemIds) || itemIds.length === 0) return [];
-        const unique = [...new Set(itemIds.filter(Boolean))];
-        const results = await Promise.all(unique.map(id => itemRepo.loadItemById(id)));
-        return results.filter(Boolean);
+        const unique = [...new Set(itemIds.map(Number).filter(id => id > 0))];
+        if (!unique.length) return [];
+
+        let conn;
+        try {
+            conn = await db.getConnection();
+            const [rows] = await conn.query('SELECT * FROM items WHERE itemId IN (?)', [unique]);
+            return rows.map(r => ({
+                ItemId: Number(r.itemId),
+                ItemName: String(r.itemName || ''),
+                tags: typeof r.tags === 'string' ? JSON.parse(r.tags) : (Array.isArray(r.tags) ? r.tags : []),
+                Description: String(r.description || ''),
+                Price: Number(r.price || 0),
+                ava: Boolean(r.isAvailable !== 0 && r.isAvailable !== false),
+                ImagePath: r.imagePath || null,
+                category: String(r.category || 'General'),
+                startTime: String(r.startTime || '08:00'),
+                endTime: String(r.endTime || '22:00'),
+                canteenId: Number(r.canteenId)
+            }));
+        } finally {
+            if (conn) conn.release();
+        }
     } catch (err) {
         throw err;
     }
 }
 
 async function getCanteenDataById(canteenId) {
-    try{
+    try {
         return await itemRepo.loadCanteenDataById(canteenId);
-    }catch(err){
+    } catch (err) {
         throw err;
     }
 }
 
 async function getCanteenItemsIds(canteenId) {
-
-    try{
-        const list=itemRepo.loadCanteenItemsList();
-
-        if(!list[canteenId]){
-            return null;
-        }
-
+    try {
+        const list = await itemRepo.loadCanteenItemsList();
+        if (!list[canteenId]) return [];
         return list[canteenId];
-    }catch(err){
+    } catch (err) {
         throw err;
     }
-    
 }
 
-async function addCategory(canteenId,category) {
+async function addCategory(canteenId, category) {
     try {
-        return await itemRepo.addCategory(canteenId,category);
+        return await itemRepo.addCategory(canteenId, category);
     } catch (err) {
         throw err;
     }
@@ -159,28 +169,20 @@ async function getCategoryCanteen(canteenId) {
 }
 
 async function getAllCategoriesForCanteen(canteenId) {
-
-    try{
+    try {
         return await itemRepo.getAllCategoriesForCanteen(canteenId);
-    }catch(err){
+    } catch (err) {
         throw err;
     }
-    
 }
 
 async function getAllCategories() {
     try {
-        let categories = await itemRepo.getCategoryAll();
-
-        categories = categories
-            .filter(cat => cat.canteenId.length > 0) 
-            .map(cat => ({
-                name: cat.name,
-                poster: cat.poster
-            }));
-
-        console.log("Filtered Categories:", categories);
-        return categories;
+        const categories = await itemRepo.getCategoryAll();
+        return categories.map(cat => ({
+            name: cat.name,
+            poster: cat.poster
+        }));
     } catch (err) {
         throw err;
     }
@@ -188,22 +190,19 @@ async function getAllCategories() {
 
 async function getItemIdsByCategory(categoryName) {
     try {
-        let categories=await itemRepo.getCategoryAll();
-
+        const categories = await itemRepo.getCategoryAll();
         const category = categories.find(
             cat => cat.name.toLowerCase() === categoryName.toLowerCase()
         );
 
-        const result=[];
+        if (!category) return { name: categoryName, items: [], canteenId: [] };
 
-        for(let i=0;i<category.canteenId.length;i++){
-            result.push(...await itemRepo.getItemIdsByCategoryInCanteen(category.canteenId[i],categoryName));
+        const result = [];
+        for (let i = 0; i < category.canteenId.length; i++) {
+            const ids = await itemRepo.getItemIdsByCategoryInCanteen(category.canteenId[i], categoryName);
+            result.push(...ids);
         }
-
         category.items = result;
-
-        console.log("Category found:", result);
-
         return category;
     } catch (err) {
         throw err;
@@ -213,39 +212,26 @@ async function getItemIdsByCategory(categoryName) {
 async function getCategoriesByCanteenId(canteenId) {
     try {
         const categories = await itemRepo.getCategoryCanteen(canteenId);
-
         const now = new Date();
         const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
         const filteredCategories = categories
             .filter(cat => {
-                
                 if (cat.no_of_items <= 0) return false;
-
-               
                 if (!cat.isAvalable) return false;
 
-                
                 if (cat.startTime && cat.endTime) {
                     const [startH, startM] = cat.startTime.split(":").map(Number);
                     const [endH, endM] = cat.endTime.split(":").map(Number);
-
                     const startMinutes = startH * 60 + startM;
                     const endMinutes = endH * 60 + endM;
 
                     if (startMinutes < endMinutes) {
-                        
-                        if (currentMinutes < startMinutes || currentMinutes > endMinutes) {
-                            return false;
-                        }
+                        if (currentMinutes < startMinutes || currentMinutes > endMinutes) return false;
                     } else if (startMinutes > endMinutes) {
-                        
-                        if (currentMinutes < startMinutes && currentMinutes > endMinutes) {
-                            return false;
-                        }
+                        if (currentMinutes < startMinutes && currentMinutes > endMinutes) return false;
                     }
                 }
-
                 return true;
             })
             .map(cat => ({
@@ -257,25 +243,23 @@ async function getCategoriesByCanteenId(canteenId) {
             }));
 
         return filteredCategories;
-
     } catch (err) {
         throw err;
     }
 }
 
-async function addCategoryInGlobal(categoryData,image) {
+async function addCategoryInGlobal(categoryData, image) {
     try {
-        await itemRepo.addCategoryInGlobal(categoryData,image);
-        return categoryData;
+        return await itemRepo.addCategoryInGlobal(categoryData, image);
     } catch (err) {
         throw err;
     }
 }
 
-async function updateCategoryInGlobal(category_name,image){
-    try{
-        return await itemRepo.updateCategoryImageInGlobal(category_name,image);
-    }catch(err){
+async function updateCategoryInGlobal(category_name, image) {
+    try {
+        return await itemRepo.updateCategoryImageInGlobal(category_name, image);
+    } catch (err) {
         throw err;
     }
 }
@@ -288,7 +272,7 @@ async function getAllCategoriesGlobal() {
     }
 }
 
-module.exports={
+module.exports = {
     addItem,
     deleteItem,
     updateItem,
@@ -307,4 +291,4 @@ module.exports={
     addCategoryInGlobal,
     updateCategoryInGlobal,
     getAllCategoriesGlobal
-}
+};

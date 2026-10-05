@@ -13,16 +13,38 @@ function parseEnvChatIds() {
     .filter(Boolean);
 }
 
-function getCanteenTelegramIds(canteenId) {
+const db = require('../Config/mysqlDb');
+
+const _telegramIdsCache = new Map();
+
+async function refreshTelegramIdsCache() {
   try {
-    const file = path.join(__dirname, `../Data/${canteenId}.json`);
-    if (!fs.existsSync(file)) return parseEnvChatIds();
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const ids = Array.isArray(data.telegramIds) ? data.telegramIds : [];
-    return ids.length ? ids : parseEnvChatIds();
+    const [rows] = await db.query('SELECT CanteenId, telegramIds FROM canteen');
+    for (const r of rows) {
+      let ids = [];
+      try {
+        if (typeof r.telegramIds === 'string') ids = JSON.parse(r.telegramIds);
+        else if (Array.isArray(r.telegramIds)) ids = r.telegramIds;
+      } catch (_) {}
+      if (Array.isArray(ids) && ids.length) {
+        _telegramIdsCache.set(Number(r.CanteenId), ids);
+      }
+    }
   } catch (e) {
-    return parseEnvChatIds();
+    // fallback gracefully
   }
+}
+
+// Warm up cache immediately
+refreshTelegramIdsCache().catch(() => {});
+
+function getCanteenTelegramIds(canteenId) {
+  const cid = Number(canteenId);
+  if (_telegramIdsCache.has(cid)) {
+    const ids = _telegramIdsCache.get(cid);
+    if (ids && ids.length) return ids;
+  }
+  return parseEnvChatIds();
 }
 
 async function sendMessage(chatId, text, options = {}) {

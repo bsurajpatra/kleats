@@ -6,6 +6,12 @@ const connection = mysql.createPool({
   user: process.env.mysql_user,
   password: process.env.mysql_password,
   waitForConnections: true,
+  connectionLimit: 25,
+  maxIdle: 10,
+  idleTimeout: 60000,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000,
+  timezone: '+05:30',
   connectTimeout: 20000
 });
 

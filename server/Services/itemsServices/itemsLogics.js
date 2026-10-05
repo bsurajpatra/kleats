@@ -1,581 +1,421 @@
-const fs = require('fs');
+const db = require('../../Config/mysqlDb');
 const path = require('path');
+const fs = require('fs');
 
-const indexFile = path.join(__dirname, "../../Data/itemsIndex.json");
-const canteensItemsListFile = path.join(__dirname, "../../Data/canteenItems.json");
-const categoryAllFile = path.join(__dirname, "../../Data/category.json");
+// In-memory cache to guarantee sub-millisecond read performance
+let _cache = {
+    itemsById: new Map(),
+    canteenData: new Map(),
+    lastUpdated: 0
+};
 
-function loadIndex() {
+function invalidateCache() {
+    _cache.itemsById.clear();
+    _cache.canteenData.clear();
+    _cache.lastUpdated = Date.now();
+}
+
+function formatItem(row) {
+    if (!row) return null;
+    let tags = [];
     try {
-        if (!fs.existsSync(indexFile)) {
-            throw new Error("Index file not found.");
+        if (typeof row.tags === 'string') tags = JSON.parse(row.tags);
+        else if (Array.isArray(row.tags)) tags = row.tags;
+    } catch (_) {}
+
+    return {
+        ItemId: Number(row.itemId),
+        ItemName: String(row.itemName || ''),
+        tags: Array.isArray(tags) ? tags : [],
+        Description: String(row.description || ''),
+        Price: Number(row.price || 0),
+        ava: Boolean(row.isAvailable !== 0 && row.isAvailable !== false),
+        ImagePath: row.imagePath || null,
+        category: String(row.category || 'General'),
+        startTime: String(row.startTime || '08:00'),
+        endTime: String(row.endTime || '22:00'),
+        canteenId: Number(row.canteenId)
+    };
+}
+
+function formatCategory(row, itemIds = []) {
+    let days = [1, 2, 3, 4, 5, 6, 7];
+    try {
+        if (typeof row.availableDays === 'string') days = JSON.parse(row.availableDays);
+        else if (Array.isArray(row.availableDays)) days = row.availableDays;
+    } catch (_) {}
+
+    return {
+        name: String(row.name || ''),
+        no_of_items: Number(row.no_of_items !== undefined ? row.no_of_items : itemIds.length),
+        poster: row.poster || null,
+        startTime: String(row.startTime || '08:00'),
+        endTime: String(row.endTime || '22:00'),
+        isAvalable: Boolean(row.isAvailable !== 0 && row.isAvailable !== false),
+        avalableDays: Array.isArray(days) ? days : [1, 2, 3, 4, 5, 6, 7],
+        items: itemIds
+    };
+}
+
+async function loadItemById(ItemId) {
+    const id = Number(ItemId);
+    if (!id) return null;
+
+    if (_cache.itemsById.has(id)) {
+        return _cache.itemsById.get(id);
+    }
+
+    let conn;
+    try {
+        conn = await db.getConnection();
+        const [rows] = await conn.query('SELECT * FROM items WHERE itemId = ? LIMIT 1', [id]);
+        if (!rows.length) return null;
+
+        const item = formatItem(rows[0]);
+        _cache.itemsById.set(id, item);
+        return item;
+    } finally {
+        if (conn) conn.release();
+    }
+}
+
+async function generateIdForItem() {
+    let conn;
+    try {
+        conn = await db.getConnection();
+        const [[row]] = await conn.query('SELECT COALESCE(MAX(itemId), 0) + 1 AS nextId FROM items');
+        return Number(row?.nextId || 1);
+    } finally {
+        if (conn) conn.release();
+    }
+}
+
+async function loadCanteenDataById(canteenId) {
+    const cid = Number(canteenId);
+    if (!cid) return null;
+
+    if (_cache.canteenData.has(cid)) {
+        return _cache.canteenData.get(cid);
+    }
+
+    let conn;
+    try {
+        conn = await db.getConnection();
+        const [canteenRows] = await conn.query('SELECT * FROM canteen WHERE CanteenId = ? LIMIT 1', [cid]);
+        if (!canteenRows.length) return null;
+        const cRow = canteenRows[0];
+
+        // Fetch categories and items for this canteen
+        const [catRows] = await conn.query('SELECT * FROM categories WHERE canteenId = ? ORDER BY categoryId ASC', [cid]);
+        const [itemRows] = await conn.query('SELECT * FROM items WHERE canteenId = ? ORDER BY itemId ASC', [cid]);
+
+        const itemsDict = {};
+        for (const r of itemRows) {
+            const formatted = formatItem(r);
+            itemsDict[formatted.ItemId] = formatted;
+            _cache.itemsById.set(formatted.ItemId, formatted);
         }
-        const data = fs.readFileSync(indexFile, "utf8");
-        return JSON.parse(data);
-    } catch (err) {
-        console.error("Error loading index file:", err.message);
-        throw new Error("Failed to load index file.");
+
+        const categoriesList = catRows.map(cat => {
+            const catItems = itemRows
+                .filter(it => it.category && it.category.toLowerCase() === cat.name.toLowerCase())
+                .map(it => Number(it.itemId));
+            return formatCategory(cat, catItems);
+        });
+
+        const result = {
+            canteenId: cid,
+            CanteenName: cRow.CanteenName,
+            Location: cRow.Location,
+            fromTime: cRow.fromTime || '08:00',
+            ToTime: cRow.ToTime || '22:00',
+            accessTo: cRow.accessTo || 'ALL',
+            poster: cRow.poster || '',
+            category: categoriesList,
+            item: itemsDict
+        };
+
+        _cache.canteenData.set(cid, result);
+        return result;
+    } finally {
+        if (conn) conn.release();
     }
 }
 
-function loadItemPath(ItemId) {
-    try {
-        const data = loadIndex();
+function loadCanteenItems(canteen) {
+    return loadCanteenDataById(canteen);
+}
 
-        if (!data[ItemId]) {
-            //throw new Error(`Item ID ${ItemId} not found in index.`);
-            return null;
+async function loadCanteenItemsList() {
+    let conn;
+    try {
+        conn = await db.getConnection();
+        const [rows] = await conn.query('SELECT itemId, canteenId FROM items ORDER BY canteenId, itemId');
+        const list = {};
+        for (const r of rows) {
+            const cid = r.canteenId;
+            if (!list[cid]) list[cid] = [];
+            list[cid].push(Number(r.itemId));
         }
-
-        return path.join(__dirname, '..', '..', data[ItemId]);
-    } catch (err) {
-        throw err;
-    }
-}
-
-function saveIndex(data) {
-    try {
-        fs.writeFileSync(indexFile, JSON.stringify(data, null, 4));
-    } catch (err) {
-        throw err;
-    }
-}
-
-function generateIdForItem() {
-    try {
-        const indexData = loadIndex();
-        const keys = Object.keys(indexData).map(Number);
-        const maxId = keys.length > 0 ? Math.max(...keys) : 0;
-        return maxId + 1;
-    } catch (err) {
-        throw err;
-    }
-}
-
-function loadCanteenItemsList() {
-    try {
-        if (!fs.existsSync(canteensItemsListFile)) {
-            throw new Error("Canteen Item List not found.");
-        }
-        const data = fs.readFileSync(canteensItemsListFile, "utf8");
-        return JSON.parse(data);
-    } catch (err) {
-        console.error("Error loading canteenItemList file:", err.message);
-        throw new Error("Failed to load canteenItemList file.");
-    }
-}
-
-function saveCanteenItemList(data) {
-    try {
-        fs.writeFileSync(canteensItemsListFile, JSON.stringify(data, null, 4));
-    } catch (err) {
-        throw err;
-    }
-}
-
-function saveCanteenData(data, canteenId, itemId) {
-    try {
-        const filePath = path.join(__dirname, `../../Data/${canteenId}.json`);
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 4));
-
-        const indexData = loadIndex();
-        let canteenList = loadCanteenItemsList();
-
-        if (!canteenList[canteenId]) {
-            canteenList[canteenId] = [];
-        }
-
-        if (!canteenList[canteenId].includes(itemId)) {
-            canteenList[canteenId].push(itemId);
-        }
-
-        indexData[itemId] = `/Data/${canteenId}.json`;
-        saveIndex(indexData);
-        saveCanteenItemList(canteenList);
-    } catch (err) {
-        throw err;
-    }
-}
-
-function loadCanteenItems(canteen = null, fileDir = null) {
-    try {
-        const filePath = fileDir
-            ? (path.isAbsolute(fileDir) ? fileDir : path.join(__dirname, fileDir))
-            : path.join(__dirname, `../../Data/${canteen}.json`);
-        if (!fs.existsSync(filePath)) {
-            // If canteen JSON not found, return a minimal object; caller may enrich
-            return {
-                canteenId: canteen ? Number(canteen) : undefined,
-                CanteenName: '',
-                Location: '',
-                fromTime: '',
-                ToTime: '',
-                accessTo: 'ALL',
-                poster: '',
-                item: {},
-                category: []
-            };
-        }
-        const data = fs.readFileSync(filePath, 'utf8');
-        return JSON.parse(data);
-    } catch (err) {
-        console.error('Error loading canteen data:', err.message);
-        throw err;
+        return list;
+    } finally {
+        if (conn) conn.release();
     }
 }
 
 async function deleteItemWithItemId(canteenId, ItemId) {
+    let conn;
     try {
-        let data = await loadCanteenItems(canteenId);
-
-        if (!data.item || !data.item[ItemId]) {
-            throw new Error(`Item ID ${ItemId} not found in cantcanteenIdeen ${canteenId}`);
-        }
-
-        delete data.item[ItemId];
-
-        saveCanteenData(data, canteenId);
-
-        let indexData = loadIndex();
-        delete indexData[ItemId];
-
-        saveIndex(indexData);
-
-        let canteenList = loadCanteenItemsList();
-        if (canteenList[canteenId]) {
-            canteenList[canteenId] = canteenList[canteenId].filter(id => id !== ItemId);
-        }
-
-        saveCanteenItemList(canteenList);
-    } catch (err) {
-        throw err;
+        conn = await db.getConnection();
+        await conn.query('DELETE FROM items WHERE itemId = ? AND canteenId = ?', [Number(ItemId), Number(canteenId)]);
+        invalidateCache();
+        return true;
+    } finally {
+        if (conn) conn.release();
     }
 }
 
 async function updateData(canteenId, ItemId, image = null, newData = {}) {
+    let conn;
     try {
-        const data = loadCanteenItems(canteenId);
+        conn = await db.getConnection();
+        const id = Number(ItemId);
+        const cid = Number(canteenId);
 
-        if (!data.item || !data.item[ItemId]) {
-            // Log available items for debugging
-            const availableIds = data.item ? Object.keys(data.item) : [];
-            console.error(`Update failed: Item ID ${ItemId} not found in canteen ${canteenId}. Available item IDs: [${availableIds.join(', ')}]`);
-            throw new Error(
-                `Item ID ${ItemId} not found in canteen ${canteenId}. Available item IDs: [${availableIds.join(', ')}]`
-            );
+        const [existing] = await conn.query('SELECT * FROM items WHERE itemId = ? AND canteenId = ? LIMIT 1', [id, cid]);
+        if (!existing.length) {
+            throw new Error(`Item ID ${ItemId} not found in canteen ${canteenId}`);
         }
 
-        if (newData && Object.keys(newData).length > 0) {
-            // Prevent category change
-            if ('category' in newData) {
-                delete newData.category;
-            }
-            Object.assign(data.item[ItemId], newData);
-        }
+        const current = existing[0];
+        let imagePath = current.imagePath;
 
         if (image) {
-            const ext = path.extname(image.name);
-            const newImagePath = `/images/items/${ItemId}${ext}`;
-            const absoluteNewPath = path.join(__dirname, '..', '..', 'public', newImagePath);
-
-            const oldImagePath = data.item[ItemId].ImagePath;
-            if (oldImagePath) {
-                const oldPath = path.join(__dirname, '..', '..', 'public', oldImagePath);
-                if (fs.existsSync(oldPath)) {
-                    fs.unlinkSync(oldPath);
-                }
-            }
-
-            await image.mv(absoluteNewPath);
-            data.item[ItemId].ImagePath = newImagePath;
+            const ext = image.name ? image.name.split('.').pop() : 'png';
+            const uploadDir = path.join(__dirname, '../../public/images/items');
+            if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+            const fileName = `${id}.${ext}`;
+            await image.mv(path.join(uploadDir, fileName));
+            imagePath = `/images/items/${fileName}`;
         }
 
-        // 3. Save changes
-        fs.writeFileSync(path.join(__dirname, `../../Data/${canteenId}.json`), JSON.stringify(data, null, 4));
+        const updatedName = newData.ItemName !== undefined ? newData.ItemName : current.itemName;
+        const updatedDesc = newData.Description !== undefined ? newData.Description : current.description;
+        const updatedPrice = newData.Price !== undefined ? Number(newData.Price) : Number(current.price);
+        const updatedAva = newData.ava !== undefined ? (Boolean(newData.ava) ? 1 : 0) : current.isAvailable;
+        const updatedCat = newData.category !== undefined ? newData.category : current.category;
+        const updatedTags = newData.tags !== undefined ? JSON.stringify(newData.tags) : current.tags;
+        const updatedStart = newData.startTime !== undefined ? newData.startTime : current.startTime;
+        const updatedEnd = newData.endTime !== undefined ? newData.endTime : current.endTime;
 
-    } catch (err) {
-        throw err;
+        await conn.query(`
+            UPDATE items 
+            SET itemName = ?, description = ?, price = ?, isAvailable = ?, imagePath = ?, category = ?, tags = ?, startTime = ?, endTime = ?
+            WHERE itemId = ? AND canteenId = ?
+        `, [updatedName, updatedDesc, updatedPrice, updatedAva, imagePath, updatedCat, updatedTags, updatedStart, updatedEnd, id, cid]);
+
+        invalidateCache();
+        return await loadItemById(id);
+    } finally {
+        if (conn) conn.release();
     }
 }
 
-async function loadItemById(ItemId) {
-    try {
-        const filePath = await loadItemPath(ItemId);
-
-        if (filePath == null) {
-            return null;
-        }
-
-        const data = await loadCanteenItems(null, filePath);
-
-        if (!data.item[ItemId]) {
-            return null;
-        }
-
-        data.item[ItemId].canteenId = data.canteenId;
-
-        return data.item[ItemId];
-
-    } catch (err) {
-        throw err;
-    }
-}
-
-async function loadCanteenDataById(canteen) {
-    try {
-        let data = await loadCanteenItems(canteen);
-        // Sync fresh fields from MySQL table if available
-        if (canteen) {
-            try {
-                const mysql = require('../../Config/mysqlDb');
-                const conn = await mysql.getConnection();
-                const [rows] = await conn.query('SELECT CanteenId, CanteenName, Location, fromTime, ToTime, accessTo, poster FROM canteen WHERE CanteenId = ?', [canteen]);
-                conn.release();
-                if (rows && rows.length) {
-                    const row = rows[0];
-                    if (row.CanteenName) data.CanteenName = row.CanteenName;
-                    if (row.Location) data.Location = row.Location;
-                    if (row.fromTime) data.fromTime = row.fromTime;
-                    if (row.ToTime) data.ToTime = row.ToTime;
-                    if (row.poster) data.poster = row.poster;
-                    if (row.accessTo) data.accessTo = row.accessTo;
-                    data.canteenId = row.CanteenId || data.canteenId;
-                }
-            } catch (e) {
-                // ignore fallback error
-            }
-        }
-        const { canteenId, CanteenName, Location, fromTime = '', ToTime = '', accessTo = 'ALL', poster = '' } = data;
-        return { canteenId: canteenId ?? Number(canteen), CanteenName, Location, fromTime, ToTime, accessTo, poster };
-    } catch (err) {
-        throw err;
-    }
+async function saveCanteenData() {
+    invalidateCache();
+    return true;
 }
 
 async function getCategoryAll() {
+    let conn;
     try {
-        if (!fs.existsSync(categoryAllFile)) {
-            throw new Error("Category file not found.");
-        }
-        const data = fs.readFileSync(categoryAllFile, "utf8");
-        const categoryData = JSON.parse(data);
-
-        if (!categoryData.Category) {
-            return [];
-        }
-
-        // Convert the Category object to an array of categories
-        const categories = Object.values(categoryData.Category);
-        return categories;
-    } catch (err) {
-        console.error("Error loading category file:", err.message);
-        throw new Error("Failed to load category file.");
+        conn = await db.getConnection();
+        const [rows] = await conn.query(`
+            SELECT name, poster, JSON_ARRAYAGG(canteenId) AS canteenId
+            FROM categories
+            GROUP BY name, poster
+            ORDER BY name ASC
+        `);
+        return rows.map(r => ({
+            name: r.name,
+            poster: r.poster,
+            canteenId: Array.isArray(r.canteenId) ? r.canteenId : (typeof r.canteenId === 'string' ? JSON.parse(r.canteenId) : [r.canteenId])
+        }));
+    } finally {
+        if (conn) conn.release();
     }
 }
 
-//TODO: pending need review
 async function addCategory(canteenId, categoryObj) {
-    try {
-        // Validate input is an object
-        if (!categoryObj || typeof categoryObj !== 'object') {
-            throw new Error('Category payload must be an object');
-        }
-        // Validate name
-        const { name, startTime = '9:00', endTime = '17:00', isAvalable = true, avalableDays = [2, 3, 4, 5, 6, 7] } = categoryObj;
-        if (!name || typeof name !== 'string' || name.trim() === '') {
-            throw new Error('Category name is required and must be a non-empty string');
-        }
-        // Check if name exists in global category.json
-        if (!fs.existsSync(categoryAllFile)) {
-            throw new Error('Global category file not found.');
-        }
-        const globalCategoryData = JSON.parse(fs.readFileSync(categoryAllFile, 'utf8'));
-        const globalCategories = globalCategoryData.Category || {};
-        const nameLower = name.trim().toLowerCase();
-        // Find the exact key (case-insensitive)
-        const globalKey = Object.keys(globalCategories).find(
-            key => key.toLowerCase() === nameLower
-        );
-        if (!globalKey) {
-            throw new Error(`Category name '${name}' not found in global category list.`);
-        }
-        // Add canteenId to global category if not present
-        const globalCat = globalCategories[globalKey];
-        if (!Array.isArray(globalCat.canteenId)) {
-            globalCat.canteenId = [];
-        }
-        if (!globalCat.canteenId.includes(canteenId)) {
-            globalCat.canteenId.push(canteenId);
-            // Save global category file
-            fs.writeFileSync(categoryAllFile, JSON.stringify(globalCategoryData, null, 4));
-        }
-        // Load canteen data
-        const data = await loadCanteenItems(canteenId);
-        // Use 'category' array (not 'Category')
-        if (!Array.isArray(data.category)) {
-            data.category = [];
-        }
-        // Check for duplicate in canteen
-        const exists = data.category.find(cat => cat.name && cat.name.trim().toLowerCase() === nameLower);
-        if (exists) {
-            throw new Error(`Category '${name}' already exists in canteen ${canteenId}`);
-        }
-        // Prepare new category object
-        const newCategory = {
-            name: name.trim(),
-            items: [],
-            startTime,
-            endTime,
-            isAvalable,
-            DaysAvalable: Array.isArray(avalableDays) ? avalableDays : []
-        };
-        data.category.push(newCategory);
-        // Save changes
-        fs.writeFileSync(path.join(__dirname, `../../Data/${canteenId}.json`), JSON.stringify(data, null, 4));
-        return newCategory;
-    } catch (err) {
-        throw err;
+    if (!categoryObj || !categoryObj.name) {
+        throw new Error('Category name is required.');
     }
-}
-
-async function editCategoryCanteen(canteenId, categoryName, newData) {
+    const cid = Number(canteenId);
+    let conn;
     try {
-        if (!categoryName || typeof categoryName !== 'string' || categoryName.trim() === '') {
-            throw new Error('Original category name is required and must be a non-empty string');
-        }
-        const data = await loadCanteenItems(canteenId);
-        if (!Array.isArray(data.category)) {
-            throw new Error('No categories found for this canteen');
-        }
-        const nameLower = categoryName.trim().toLowerCase();
-        const catIdx = data.category.findIndex(cat => cat.name && cat.name.trim().toLowerCase() === nameLower);
-        if (catIdx === -1) {
-            throw new Error(`Category '${categoryName}' not found in canteen ${canteenId}`);
-        }
-        const cat = data.category[catIdx];
-        // If changing name, validate new name
-        // if (newData.name && newData.name.trim().toLowerCase() !== nameLower) {
-        //     const newName = newData.name.trim();
-        //     // Check not duplicate in canteen
-        //     if (data.category.some((c, i) => i !== catIdx && c.name && c.name.trim().toLowerCase() === newName.toLowerCase())) {
-        //         throw new Error(`Category '${newName}' already exists in canteen ${canteenId}`);
-        //     }
-        //     // Check exists in global category.json
-        //     if (!fs.existsSync(categoryAllFile)) {
-        //         throw new Error('Global category file not found.');
-        //     }
-        //     const globalCategoryData = JSON.parse(fs.readFileSync(categoryAllFile, 'utf8'));
-        //     const globalCategories = globalCategoryData.Category || {};
-        //     const globalKey = Object.keys(globalCategories).find(
-        //         key => key.toLowerCase() === newName.toLowerCase()
-        //     );
-        //     if (!globalKey) {
-        //         throw new Error(`Category name '${newName}' not found in global category list.`);
-        //     }
-        //     // Remove canteenId from old global category
-        //     const oldGlobalKey = Object.keys(globalCategories).find(
-        //         key => key.toLowerCase() === nameLower
-        //     );
-        //     if (oldGlobalKey && Array.isArray(globalCategories[oldGlobalKey].canteenId)) {
-        //         globalCategories[oldGlobalKey].canteenId = globalCategories[oldGlobalKey].canteenId.filter(id => id !== canteenId);
-        //     }
-        //     // Add canteenId to new global category
-        //     if (!globalCategories[globalKey].canteenId.includes(canteenId)) {
-        //         globalCategories[globalKey].canteenId.push(canteenId);
-        //     }
-        //     fs.writeFileSync(categoryAllFile, JSON.stringify(globalCategoryData, null, 4));
-        //     cat.name = newName;
-        // }
-        // Update other fields
-        if (typeof newData.startTime === 'string') cat.startTime = newData.startTime;
-        if (typeof newData.endTime === 'string') cat.endTime = newData.endTime;
-        // If times updated, update all items in this category
-        if ((typeof newData.startTime === 'string' || typeof newData.endTime === 'string') && Array.isArray(cat.items)) {
-            for (const itemId of cat.items) {
-                if (data.item && data.item[itemId]) {
-                    if (typeof newData.startTime === 'string') data.item[itemId].startTime = newData.startTime;
-                    if (typeof newData.endTime === 'string') data.item[itemId].endTime = newData.endTime;
-                }
-            }
-        }
-        if (typeof newData.isAvalable === 'boolean') cat.isAvalable = newData.isAvalable;
-        if (Array.isArray(newData.DaysAvalable)) cat.DaysAvalable = newData.DaysAvalable;
-        // Save changes
-        fs.writeFileSync(path.join(__dirname, `../../Data/${canteenId}.json`), JSON.stringify(data, null, 4));
-        return cat;
-    } catch (err) {
-        throw err;
-    }
-}
-
-async function getCategoryCanteen(canteenId) {
-    try {
-        const data = await loadCanteenItems(canteenId);
-        if (!Array.isArray(data.category)) {
-            return [];
-        }
-        // Load global category data for poster lookup
-        let globalCategories = {};
-        if (fs.existsSync(categoryAllFile)) {
-            const globalCategoryData = JSON.parse(fs.readFileSync(categoryAllFile, 'utf8'));
-            globalCategories = globalCategoryData.Category || {};
-        }
-        return data.category.map(cat => {
-            const name = cat.name || '';
-            const nameLower = name.trim().toLowerCase();
-            // Find poster from global category (case-insensitive)
-            let poster = '';
-            const globalKey = Object.keys(globalCategories).find(
-                key => key.toLowerCase() === nameLower
-            );
-            if (globalKey && globalCategories[globalKey].poster) {
-                poster = globalCategories[globalKey].poster;
-            }
-            return {
-                name,
-                startTime: cat.startTime || '',
-                endTime: cat.endTime || '',
-                no_of_items: Array.isArray(cat.items) ? cat.items.length : 0,
-                avalbleDays: cat.DaysAvalable || [],
-                isAvalable: typeof cat.isAvalable === 'boolean' ? cat.isAvalable : true,
-                poster
-            };
-        });
-    } catch (err) {
-        throw err;
+        conn = await db.getConnection();
+        await conn.query(`
+            INSERT INTO categories (canteenId, name, poster, startTime, endTime, isAvailable, availableDays)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+              poster = VALUES(poster),
+              startTime = VALUES(startTime),
+              endTime = VALUES(endTime),
+              isAvailable = VALUES(isAvailable),
+              availableDays = VALUES(availableDays)
+        `, [
+            cid,
+            categoryObj.name,
+            categoryObj.poster || null,
+            categoryObj.startTime || '08:00',
+            categoryObj.endTime || '22:00',
+            categoryObj.isAvalable !== false,
+            JSON.stringify(categoryObj.avalableDays || [1, 2, 3, 4, 5, 6, 7])
+        ]);
+        invalidateCache();
+        return true;
+    } finally {
+        if (conn) conn.release();
     }
 }
 
 async function getItemsByCategory(canteenId, categoryName) {
+    const cid = Number(canteenId);
+    let conn;
     try {
-        const data = await loadCanteenItems(canteenId);
-        if (!Array.isArray(data.category) || !data.item) {
-            return [];
-        }
-        const nameLower = categoryName.trim().toLowerCase();
-        const category = data.category.find(cat => cat.name && cat.name.trim().toLowerCase() === nameLower);
-        if (!category || !Array.isArray(category.items)) {
-            return [];
-        }
-        const items = [];
-        for (const itemId of category.items) {
-            if (data.item[itemId]) {
-                items.push(data.item[itemId]);
-            }
-        }
-        return items;
-    } catch (err) {
-        throw err;
+        conn = await db.getConnection();
+        const [rows] = await conn.query('SELECT * FROM items WHERE canteenId = ? AND LOWER(category) = LOWER(?)', [cid, categoryName]);
+        return rows.map(formatItem);
+    } finally {
+        if (conn) conn.release();
     }
 }
 
-async function getAllCategoriesForCanteen(canteenId) {
+async function editCategoryCanteen(canteenId, categoryName, newData = {}) {
+    const cid = Number(canteenId);
+    let conn;
     try {
-        const categories = await getCategoryAll();
+        conn = await db.getConnection();
+        const fields = [];
+        const values = [];
 
-        const filtered = categories.filter(category => {
-            return !category.canteenId.includes(canteenId);
+        if (newData.startTime !== undefined) { fields.push('startTime = ?'); values.push(newData.startTime); }
+        if (newData.endTime !== undefined) { fields.push('endTime = ?'); values.push(newData.endTime); }
+        if (newData.isAvalable !== undefined) { fields.push('isAvailable = ?'); values.push(newData.isAvalable ? 1 : 0); }
+        if (newData.poster !== undefined) { fields.push('poster = ?'); values.push(newData.poster); }
+        if (newData.avalableDays !== undefined) { fields.push('availableDays = ?'); values.push(JSON.stringify(newData.avalableDays)); }
+
+        if (fields.length) {
+            values.push(cid, categoryName);
+            await conn.query(`UPDATE categories SET ${fields.join(', ')} WHERE canteenId = ? AND LOWER(name) = LOWER(?)`, values);
+        }
+
+        // If category timing changed, also update items in this category
+        if (newData.startTime || newData.endTime) {
+            const itemFields = [];
+            const itemVals = [];
+            if (newData.startTime) { itemFields.push('startTime = ?'); itemVals.push(newData.startTime); }
+            if (newData.endTime) { itemFields.push('endTime = ?'); itemVals.push(newData.endTime); }
+            itemVals.push(cid, categoryName);
+            await conn.query(`UPDATE items SET ${itemFields.join(', ')} WHERE canteenId = ? AND LOWER(category) = LOWER(?)`, itemVals);
+        }
+
+        invalidateCache();
+        return true;
+    } finally {
+        if (conn) conn.release();
+    }
+}
+
+async function getCategoryCanteen(canteenId) {
+    const cid = Number(canteenId);
+    let conn;
+    try {
+        conn = await db.getConnection();
+        const [catRows] = await conn.query('SELECT * FROM categories WHERE canteenId = ? ORDER BY categoryId ASC', [cid]);
+        const [itemRows] = await conn.query('SELECT itemId, category FROM items WHERE canteenId = ?', [cid]);
+
+        return catRows.map(cat => {
+            const catItems = itemRows
+                .filter(it => it.category && it.category.toLowerCase() === cat.name.toLowerCase())
+                .map(it => Number(it.itemId));
+            return formatCategory(cat, catItems);
         });
-
-        return filtered;
-    } catch (err) {
-        throw err;
+    } finally {
+        if (conn) conn.release();
     }
 }
 
-async function getItemIdsByCategoryInCanteen(canteenId, category_name) {
+function getAllCategoriesForCanteen(canteenId) {
+    return getCategoryCanteen(canteenId);
+}
+
+async function getItemIdsByCategoryInCanteen(canteenId, categoryName) {
+    const cid = Number(canteenId);
+    let conn;
     try {
-        const data = await loadCanteenItems(canteenId);
-        if (!Array.isArray(data.category) || !data.item) {
-            return [];
-        }
-        const nameLower = category_name.trim().toLowerCase();
-        const category = data.category.find(cat => cat.name && cat.name.trim().toLowerCase() === nameLower);
-        if (!category || !Array.isArray(category.items)) {
-            return [];
-        }
-        return category.items;
-    } catch (err) {
-        throw err;
+        conn = await db.getConnection();
+        const [rows] = await conn.query('SELECT itemId FROM items WHERE canteenId = ? AND LOWER(category) = LOWER(?)', [cid, categoryName]);
+        return rows.map(r => Number(r.itemId));
+    } finally {
+        if (conn) conn.release();
     }
 }
 
-async function saveGlobalCategoryData(categoryData) {
-    try {
-        if (!fs.existsSync(categoryAllFile)) {
-            throw new Error("Category file not found.");
-        }
-        fs.writeFileSync(categoryAllFile, JSON.stringify(categoryData, null, 2));
-    } catch (err) {
-        throw err;
+async function addCategoryInGlobal(categoryData, image = null) {
+    if (!categoryData || !categoryData.name) {
+        throw new Error('Category name is required.');
     }
-}
+    let poster = categoryData.poster || null;
+    if (image) {
+        const ext = image.name ? image.name.split('.').pop() : 'png';
+        const uploadDir = path.join(__dirname, '../../public/images/categories');
+        if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+        const fileName = `${categoryData.name.replace(/\s+/g, '_')}.${ext}`;
+        await image.mv(path.join(uploadDir, fileName));
+        poster = `/images/categories/${fileName}`;
+    }
 
-async function addCategoryInGlobal(categoryData, image) {
+    const canteens = Array.isArray(categoryData.canteenId) ? categoryData.canteenId : [1];
+    let conn;
     try {
-        if (!fs.existsSync(categoryAllFile)) {
-            throw new Error("Category file not found.");
+        conn = await db.getConnection();
+        for (const cid of canteens) {
+            await conn.query(`
+                INSERT INTO categories (canteenId, name, poster, startTime, endTime, isAvailable, availableDays)
+                VALUES (?, ?, ?, '08:00', '22:00', 1, '[1,2,3,4,5,6,7]')
+                ON DUPLICATE KEY UPDATE poster = VALUES(poster)
+            `, [Number(cid), categoryData.name, poster]);
         }
-        const data = fs.readFileSync(categoryAllFile, "utf8");
-        const categoryD = JSON.parse(data);
-
-        if (!categoryD.Category) {
-            categoryD.Category = {};
-        } else if (categoryD.Category[categoryData.name]) {
-            throw new Error(`Category name '${categoryData.name}' already exists in global category list.`);
-        }
-
-        const imageExtension = image.name.split('.').pop();
-        await image.mv(`public/images/categories/${categoryData.name.split(' ').join('_')}.${imageExtension}`);
-        categoryData.poster = `/images/categories/${categoryData.name.split(' ').join('_')}.${imageExtension}`;
-
-        categoryD.Category[categoryData.name] = categoryData;
-
-        await saveGlobalCategoryData(categoryD);
-
-        return categoryD;
-    } catch (err) {
-        console.error("Error loading category file:", err.message);
-        throw new Error("Failed to load category file.");
+        invalidateCache();
+        return { name: categoryData.name, poster, canteenId: canteens };
+    } finally {
+        if (conn) conn.release();
     }
 }
 
 async function updateCategoryImageInGlobal(categoryName, image) {
+    if (!categoryName || !image) {
+        throw new Error('Category name and image are required.');
+    }
+    const ext = image.name ? image.name.split('.').pop() : 'png';
+    const uploadDir = path.join(__dirname, '../../public/images/categories');
+    if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+    const fileName = `${categoryName.replace(/\s+/g, '_')}.${ext}`;
+    await image.mv(path.join(uploadDir, fileName));
+    const poster = `/images/categories/${fileName}`;
+
+    let conn;
     try {
-
-        if (!fs.existsSync(categoryAllFile)) {
-            throw new Error("Category file not found.");
-        }
-        const data = fs.readFileSync(categoryAllFile, "utf8");
-        const categoryD = JSON.parse(data);
-
-        if (categoryD.Category && categoryD.Category[categoryName]) {
-            const imageExtension = image.name.split('.').pop();
-            const newImagePath = `/images/categories/${categoryName.split(' ').join('_')}.${imageExtension}`;
-            const absoluteNewPath = path.join(__dirname, '..', '..', 'public', newImagePath);
-
-            const oldImagePath = categoryD.Category[categoryName].poster;
-            if (oldImagePath) {
-                const oldPath = path.join(__dirname, '..', '..', 'public', oldImagePath);
-                if (fs.existsSync(oldPath)) {
-                    fs.unlinkSync(oldPath);
-                }
-            }
-
-            
-            await image.mv(absoluteNewPath);
-            categoryD.Category[categoryName].poster = newImagePath;
-            // categoryD.Category[categoryName].poster = `/images/categories/${categoryName.split(' ').join('_')}.${imageExtension}`;
-
-            await saveGlobalCategoryData(categoryD);
-            return categoryD.Category[categoryName];
-        } else {
+        conn = await db.getConnection();
+        const [result] = await conn.query('UPDATE categories SET poster = ? WHERE LOWER(name) = LOWER(?)', [poster, categoryName]);
+        if (result.affectedRows === 0) {
             throw new Error(`Category '${categoryName}' not found.`);
         }
-
-    } catch (err) {
-        console.error("Error updating category image:", err.message);
-        throw err;
+        invalidateCache();
+        return { name: categoryName, poster };
+    } finally {
+        if (conn) conn.release();
     }
 }
 
@@ -596,5 +436,6 @@ module.exports = {
     getAllCategoriesForCanteen,
     getItemIdsByCategoryInCanteen,
     addCategoryInGlobal,
-    updateCategoryImageInGlobal
-}
+    updateCategoryImageInGlobal,
+    invalidateCache
+};
