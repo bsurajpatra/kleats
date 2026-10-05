@@ -805,12 +805,14 @@ async function getOrders(req, res) {
     try {
         conn = await db.getConnection();
         const [rows] = await conn.query(`
-            SELECT orderId, transactionId, status, canteenId, orderTime, deliveryTime,
-                   userId, items, orderType, parcelPrice, paymentStatus,
+            SELECT o.orderId, o.transactionId, o.status, o.canteenId, o.orderTime, o.deliveryTime,
+                   o.userId, o.items, o.orderType, o.parcelPrice, o.paymentStatus,
+                   c.CanteenName AS canteenName, c.CanteenName, c.Location AS canteenLocation,
                    COUNT(*) OVER() AS totalCount
-            FROM orders
-            WHERE userId = ? AND paymentStatus in ('REFUNDED','CHARGED','DELIVERED')
-            ORDER BY orderTime DESC
+            FROM orders o
+            LEFT JOIN canteen c ON o.canteenId = c.CanteenId
+            WHERE o.userId = ? AND o.paymentStatus in ('REFUNDED','CHARGED','DELIVERED')
+            ORDER BY o.orderTime DESC
             LIMIT ?, ?`,
             [userId, requestOffset, limit]
         );
@@ -838,7 +840,12 @@ async function getOrders(req, res) {
                 console.warn('Failed to parse order items for order', r.orderId || r.transactionId, e.message);
                 parsedItems = [];
             }
-            return { ...r, items: Array.isArray(parsedItems) ? parsedItems : [] };
+            return {
+                ...r,
+                canteenName: r.canteenName || r.CanteenName || (r.canteenId ? `Canteen #${r.canteenId}` : 'Campus Canteen'),
+                canteenLocation: r.canteenLocation || r.Location || '',
+                items: Array.isArray(parsedItems) ? parsedItems : []
+            };
         });
 
         const allItemIds = [...new Set(pagedOrders.flatMap(o => o.items.map(i => i.itemId || i.ItemId)).filter(Boolean))];

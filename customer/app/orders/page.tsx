@@ -7,8 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import BottomNavigation from "@/components/bottom-navigation"
-import { format } from "date-fns"
 import PageHeader from "@/components/page-header"
+import { CANTEEN_NAMES, formatOrderDateTime } from "@/lib/utils"
 
 type AnyOrder = Record<string, any>
 
@@ -103,7 +103,7 @@ export default function OrdersPage() {
               >
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-base">Order #{o.id}</CardTitle>
+                    <CardTitle className="text-base font-bold">Order #{o.id}</CardTitle>
                     {o.status && (
                       <Badge variant={o.status === "Completed" ? "default" : o.status === "Cancelled" ? "destructive" : "secondary"}>
                         {o.status}
@@ -111,14 +111,14 @@ export default function OrdersPage() {
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {o.date ? `${format(new Date(o.date), "MMM d, yyyy 'at' h:mm a")}` : ""}
+                    {o.date ? formatOrderDateTime(o.date) : ""}
                   </p>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium">{o.canteenName || "Canteen"}</p>
-                      {typeof o.total === "number" && <p className="text-sm font-medium">₹{o.total}</p>}
+                      <p className="text-sm font-bold text-foreground">{o.canteenName}</p>
+                      {typeof o.total === "number" && <p className="text-sm font-bold text-foreground">₹{o.total}</p>}
                     </div>
                     {o.itemsLabel && (
                       <p className="text-sm text-muted-foreground truncate" title={o.itemsLabel}>
@@ -158,7 +158,10 @@ function normalizeOrder(src: AnyOrder) {
   const id = src.id ?? src.orderId ?? src.OrderId ?? src._id ?? src.pid ?? "-"
   const canteenId =
     src.canteenId ?? src.CanteenId ?? src.canteen_id ?? src.canteen?.id ?? src.canteen?.canteenId ?? null
-  const canteenName = src.canteenName ?? src.CanteenName ?? src.canteen?.name ?? src.canteen?.CanteenName ?? ""
+  const rawCanteenName = src.canteenName ?? src.CanteenName ?? src.canteen?.name ?? src.canteen?.CanteenName ?? ""
+  const canteenName = (rawCanteenName && rawCanteenName.trim() !== "Canteen")
+    ? rawCanteenName
+    : (canteenId && CANTEEN_NAMES[Number(canteenId)]) || "Campus Canteen"
   const date = src.createdAt ?? src.orderDate ?? src.OrderDate ?? src.orderTime ?? null
   let total = src.totalAmount ?? src.total ?? src.TotalAmount ?? null
   const status = src.status ?? src.orderStatus ?? src.OrderStatus ?? null

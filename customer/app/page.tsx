@@ -497,27 +497,29 @@ export default function Home() {
                     </div>
                   </motion.div>
 
-                  {/* Coupon card: Free Sugarcane */}
+                  {/* Coupon card: GLUG Zero Gateway Fee */}
                   <motion.div
                     variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
                     className="rounded-2xl border bg-card/70 backdrop-blur-md overflow-hidden snap-start min-w-[85%] sm:min-w-0 shadow-sm hover:shadow-md transition-shadow"
                   >
-                    <div className="flex items-center gap-3 p-4 bg-gradient-to-br from-emerald-500/10 to-transparent">
-                      <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                        <CupSoda className="h-5 w-5" />
+                    <div className="flex items-center gap-3 p-4 bg-gradient-to-br from-primary/10 to-transparent">
+                      <div className="h-10 w-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center flex-shrink-0">
+                        <Sparkles className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold leading-tight clamp-2">Free Sugarcane Juice</p>
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">Enter FREECANE after 3:30 PM with eligible meal combos.</p>
+                        <p className="text-sm font-semibold leading-tight clamp-2">Zero Gateway Fees</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">Enter code GLUG to waive 100% gateway & processing fees.</p>
                       </div>
                     </div>
                     <div className="p-3.5 pt-2 flex items-center justify-between border-t bg-card/30">
                       <div className="flex items-center gap-1.5">
-                        <code className="rounded bg-muted px-2 py-0.5 text-xs font-mono font-bold text-foreground">FREECANE</code>
+                        <Badge variant="secondary" className="uppercase tracking-wider text-[10px] font-bold font-mono px-2 py-0.5">
+                          GLUG
+                        </Badge>
                         <button
-                          onClick={() => copyCoupon("FREECANE", 200)}
+                          onClick={() => copyCoupon("GLUG", 200)}
                           className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium hover:bg-secondary transition-colors"
-                          aria-label="Copy coupon FREECANE"
+                          aria-label="Copy coupon GLUG"
                         >
                           {copiedOffer === 200 ? (<><Check className="h-3.5 w-3.5 text-green-500" />Copied</>) : (<><Copy className="h-3.5 w-3.5" />Copy</>)}
                         </button>
@@ -532,16 +534,16 @@ export default function Home() {
                         </DialogTrigger>
                         <DialogContent className="sm:max-w-md">
                           <DialogHeader>
-                            <DialogTitle>Free Sugarcane with Every Meal</DialogTitle>
+                            <DialogTitle>Zero Gateway Fees with GLUG</DialogTitle>
                             <DialogDescription>
-                              Enter <strong>FREECANE</strong> at checkout after <strong>3:30 PM</strong> to enjoy one complimentary fresh sugarcane juice with every eligible meal.
+                              Enter <strong>GLUG</strong> at checkout to completely waive the 3% online payment gateway & platform fee.
                             </DialogDescription>
                           </DialogHeader>
                           <div className="text-sm space-y-2">
                             <ul className="list-disc pl-5 space-y-1 text-muted-foreground text-xs leading-relaxed">
-                              <li>Applicable for Starters, Biryani, Noodles, Burgers & Thalis.</li>
-                              <li>One complimentary beverage per qualified meal combo.</li>
-                              <li>Subject to daily freshness and canteen timings.</li>
+                              <li>100% waiver on gateway & transaction processing fees.</li>
+                              <li>Valid on all payment modes including UPI, cards, and net banking.</li>
+                              <li>Applicable across all campus canteens with no minimum order value.</li>
                             </ul>
                           </div>
                         </DialogContent>

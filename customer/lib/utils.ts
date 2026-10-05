@@ -78,3 +78,35 @@ export function formatOperatingHours(fromTime?: string | null, toTime?: string |
 
 // Coupon feature flags (client-safe; NEXT_PUBLIC_ is inlined at build time)
 export const FREECANE_ENABLED = (process.env.NEXT_PUBLIC_FREECANE_ENABLED ?? "true").toLowerCase() !== "false"
+
+export const CANTEEN_NAMES: Record<number, string> = {
+  1: "KL Adda",
+  2: "Naturals",
+  3: "US Pizza",
+  4: "Rice & Spice Restaurant",
+  5: "KL Main Canteen",
+}
+
+export function formatOrderDateTime(val?: string | null): string {
+  if (!val) return "—"
+  const str = String(val).trim()
+  if (!str) return "—"
+  if (/^\d{1,2}:\d{2}(\s*(AM|PM))?$/i.test(str)) {
+    return formatTime12(str)
+  }
+  const safeVal = str.includes(" ") && !str.includes("T") ? str.replace(" ", "T") : str
+  const d = new Date(safeVal)
+  if (isNaN(d.getTime())) return str
+  
+  const datePart = d.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })
+  const timePart = d.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  })
+  return `${datePart} at ${timePart}`
+}

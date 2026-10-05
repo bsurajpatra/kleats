@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
-import { format } from "date-fns"
 import { ArrowLeft, Clock, MapPin, Store, Receipt } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -14,6 +13,7 @@ import { Separator } from "@/components/ui/separator"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { useToast } from "@/hooks/use-toast"
 import BottomNavigation from "@/components/bottom-navigation"
+import { CANTEEN_NAMES, formatOrderDateTime } from "@/lib/utils"
 
 type OrderItem = {
   id: number | string
@@ -121,12 +121,17 @@ export default function OrderDetailsPage() {
               }))
               const sub = parsedItems.reduce((acc: number, cur: any) => acc + cur.price * cur.quantity, 0)
               const parcel = Number(found.parcelPrice || 0)
+              const parsedCanteenName =
+                (found.canteenName && found.canteenName.trim() !== "Canteen")
+                  ? found.canteenName
+                  : (found.canteenId ? CANTEEN_NAMES[Number(found.canteenId)] : "Campus Canteen")
               setOrder({
                 id: found.orderId || found.id || orderId,
                 orderId: found.orderId || found.id || orderId,
                 transactionId: found.transactionId,
                 canteenId: found.canteenId,
-                canteenName: found.canteenName || (found.canteenId ? `Canteen ${found.canteenId}` : "Campus Canteen"),
+                canteenName: parsedCanteenName,
+                canteenLocation: found.canteenLocation || found.Location || "",
                 orderTime: found.orderTime || found.createdAt,
                 deliveryTime: found.deliveryTime,
                 orderType: found.orderType || "dinein",
@@ -151,7 +156,15 @@ export default function OrderDetailsPage() {
         }
 
         if (mounted) {
-          setOrder(json.data)
+          const d = json.data
+          const parsedCanteenName =
+            (d.canteenName && d.canteenName.trim() !== "Canteen")
+              ? d.canteenName
+              : (d.canteenId ? CANTEEN_NAMES[Number(d.canteenId)] : "Campus Canteen")
+          setOrder({
+            ...d,
+            canteenName: parsedCanteenName,
+          })
         }
       } catch (err: any) {
         console.error("Order details fetch failed:", err)
@@ -214,9 +227,14 @@ export default function OrderDetailsPage() {
     )
   }
 
-  const formattedOrderTime = order.orderTime
-    ? format(new Date(order.orderTime), "MMM d, yyyy 'at' h:mm a")
-    : "Recent order"
+  const isPickup = order.orderType === "pickup"
+  const resolvedCanteenName =
+    (order.canteenName && order.canteenName.trim() !== "Canteen")
+      ? order.canteenName
+      : (order.canteenId ? CANTEEN_NAMES[Number(order.canteenId)] : null) || "Campus Canteen"
+
+  const formattedOrderTime = formatOrderDateTime(order.orderTime)
+  const formattedPickupTime = order.deliveryTime ? formatOrderDateTime(order.deliveryTime) : null
 
   const subtotal = Number(order.subtotal || order.items.reduce((sum, it) => sum + (it.price || it.Price || 0) * (it.quantity || it.Quantity || 1), 0))
   const packagingCost = Number(order.parcelPrice || 0)
@@ -238,32 +256,43 @@ export default function OrderDetailsPage() {
       <div className="container px-4 py-6 space-y-6">
         {/* Order Status & Info Card */}
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Order #{order.orderId || order.id}</CardTitle>
-              {order.status && (
-                <Badge variant={statusVariant}>
-                  {order.status}
+              <CardTitle className="text-lg font-bold">Order #{order.orderId || order.id}</CardTitle>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="text-xs font-semibold">
+                  {isPickup ? "Takeaway (Packaged)" : "Dine-in"}
                 </Badge>
-              )}
+                {order.status && (
+                  <Badge variant={statusVariant} className="text-xs capitalize font-semibold">
+                    {order.status}
+                  </Badge>
+                )}
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground">{formattedOrderTime}</p>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium">{order.canteenName || "Canteen"}</p>
+            {/* Canteen Row */}
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">{resolvedCanteenName}</p>
+                {order.canteenLocation && (
+                  <p className="text-xs text-muted-foreground mt-0.5">{order.canteenLocation}</p>
+                )}
+              </div>
               {order.canteenId && (
                 <Link href={`/canteen/${encodeURIComponent(String(order.canteenId))}`}>
-                  <Button size="sm" variant="outline">Explore Canteen</Button>
+                  <Button size="sm" variant="outline">
+                    Explore Canteen
+                  </Button>
                 </Link>
               )}
             </div>
-            {order.canteenLocation && (
-              <p className="text-xs text-muted-foreground">{order.canteenLocation}</p>
-            )}
+
+            {/* Timings & Schedule: Transparent row aligned leftmost & rightmost */}
             <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-              <span>Order Type: {order.orderType === "pickup" ? "Takeaway (Packaged)" : "Dine-in"}</span>
-              {order.deliveryTime && <span>Pickup Time: {order.deliveryTime}</span>}
+              <span>Order Placed: {formattedOrderTime}</span>
+              <span>Target {isPickup ? "Pickup" : "Dining"}: {formattedPickupTime || "As soon as ready"}</span>
             </div>
           </CardContent>
         </Card>
@@ -369,12 +398,17 @@ export default function OrderDetailsPage() {
 
           <div className="p-4 rounded-md bg-muted/40 border border-dashed font-mono text-xs space-y-3">
             <div className="text-center border-b pb-2">
-              <p className="font-bold text-sm">{order.canteenName || "Campus Canteen"}</p>
+              <p className="font-bold text-sm">{resolvedCanteenName}</p>
               {order.canteenLocation && (
                 <p className="text-[10px] text-muted-foreground">{order.canteenLocation}</p>
               )}
               <p className="text-[10px] text-muted-foreground mt-1">Order Ref: #{order.orderId || order.id}</p>
-              <p className="text-[10px] text-muted-foreground">{formattedOrderTime}</p>
+              <p className="text-[10px] text-muted-foreground">Order Placed: {formattedOrderTime}</p>
+              {formattedPickupTime && (
+                <p className="text-[10px] text-muted-foreground">
+                  Target {isPickup ? "Pickup" : "Dining"}: {formattedPickupTime}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5 border-b pb-2">
