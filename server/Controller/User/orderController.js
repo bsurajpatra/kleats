@@ -558,6 +558,7 @@ async function cashfreeWebhook(req, res) {
                         const freebiesLine = eligibleFree > 0 ? `\n+ ${eligibleFree} x Sugarcane Juice — FREE` : '';
                         const couponsLine = (Array.isArray(couponsArr) && couponsArr.length) ? `\nCoupons: ${couponsArr.join(', ')}` : '';
                         const msgItems = `${itemsText}${freebiesLine}${couponsLine}`;
+                        const simpleTime = formatTimeAMPM(deliveryTime);
                         const msg = formatTelegramMessage({ 
                             orderId, 
                             name, 
@@ -582,15 +583,15 @@ async function cashfreeWebhook(req, res) {
                         } else {
                             console.warn('[TG] cashfreeWebhook: no successful sends; not setting idempotency key');
                         }
-
-                        // Trigger customer email notification for placed order asynchronously
-                        orderMailService.sendOrderPlacedEmail(orderId).catch(err => {
-                            console.error('[Mail] Failed to send order placed email from cashfreeWebhook:', err.message);
-                        });
                     }
                 } catch (e) {
                     console.warn('Telegram notify failed:', e.response?.data || e.message);
                 }
+
+                // Trigger customer email notification for placed order asynchronously (isolated from Telegram)
+                orderMailService.sendOrderPlacedEmail(orderId).catch(err => {
+                    console.error('[Mail] Failed to send order placed email from cashfreeWebhook:', err.message);
+                });
             }
         }
 
@@ -742,6 +743,7 @@ async function cashfreeVerify(req, res) {
                         const freebiesLine = eligibleFree > 0 ? `\n+ ${eligibleFree} x Sugarcane Juice — FREE` : '';
                         const couponsLine = (Array.isArray(couponsArr) && couponsArr.length) ? `\nCoupons: ${couponsArr.join(', ')}` : '';
                         const msgItems = `${itemsText}${freebiesLine}${couponsLine}`;
+                        const simpleTime = formatTimeAMPM(deliveryTime);
                         const msg = formatTelegramMessage({ 
                             orderId, 
                             name, 
@@ -771,14 +773,14 @@ async function cashfreeVerify(req, res) {
                             console.warn('[TG] cashfreeVerify async send error:', e.message);
                         });
                     }
-
-                    // Trigger customer email notification for placed order asynchronously
-                    orderMailService.sendOrderPlacedEmail(orderId).catch(err => {
-                        console.error('[Mail] Failed to send order placed email from cashfreeVerify:', err.message);
-                    });
                 } catch (e) {
                     console.warn('Telegram notify failed:', e.response?.data || e.message);
                 }
+
+                // Trigger customer email notification for placed order asynchronously (isolated from Telegram)
+                orderMailService.sendOrderPlacedEmail(orderId).catch(err => {
+                    console.error('[Mail] Failed to send order placed email from cashfreeVerify:', err.message);
+                });
             }
         }
 
