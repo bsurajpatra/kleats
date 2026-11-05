@@ -318,7 +318,13 @@ All requests are proxied via `http://localhost:8080`:
 1. **Gateway Boundary:** No frontend traffic or database ports are exposed directly. All external API traffic enters through Nginx on port `8080`.
 2. **CORS Enforcement:** The backend strictly verifies the client `Origin` header against `ALLOWED_ORIGINS` (`http://localhost:3000,http://localhost:5173`). Wildcards (`*`) are disabled, ensuring safe credential and cookie transmission.
 3. **Local Binding:** The Node.js Express server listens strictly on `127.0.0.1`, shielding port 5000 from direct external network exposure.
-4. **Rate Limiting:** Built-in Nginx leaky bucket rate limiter restricts bursts to 20 requests and a sustained rate of 10 requests/second per IP address on all `/api/` endpoints.
+4. **Multi-Tier Rate Limiting:** Built-in Nginx leaky bucket rate limiting protects against abuse while maintaining high throughput for browsing:
+   - **Auth & Login Tier:** `10 req/min` (burst: 5) to prevent credential brute-forcing.
+   - **Checkout & Payment Tier:** `30 req/min` (burst: 10) to prevent duplicate checkout spam.
+   - **Explore & Menu Browsing Tier:** `30 req/sec` (burst: 40) for high-traffic browsing.
+   - **General API Tier:** `15 req/sec` (burst: 25) for general backend interactions.
+   - **Preflight Exemption:** CORS `OPTIONS` requests are exempt from rate limiting to prevent client-side CORS failures.
+   - **Custom JSON 429 Responses:** Returns structured JSON with CORS headers instead of raw HTML error pages.
 
 ---
 
