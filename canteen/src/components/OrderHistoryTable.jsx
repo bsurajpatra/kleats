@@ -22,7 +22,7 @@ const UserIdCell = ({ userId }) => {
     }
     setLoading(true);
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const token = getToken();
       const headers = token ? { Authorization: token } : {};
       const url = `${base}/api/Canteen/user/get-user-details?userId=${encodeURIComponent(userId)}`;

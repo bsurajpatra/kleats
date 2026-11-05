@@ -4,7 +4,7 @@ import React from 'react';
 const MenuItemCard = ({ item, onEdit, onStockToggle }) => {
   const updateStock = async (itemId, newAva) => {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const url = `${base}/api/Canteen/item/updateData?id=${itemId}`;
       const token = localStorage.getItem('authToken'); // Assuming token is stored in localStorage
       const body = new FormData();

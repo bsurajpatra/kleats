@@ -146,7 +146,7 @@ const OrdersPage = ({ onLogout, navigateTo, currentPage }) => {
 
   const handleUpdateOrderStatus = async (identifier, newStatus) => {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const url = `${base}/api/Canteen/order/${encodeURIComponent(identifier)}/status`;
       const token = getToken();
       const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) };
@@ -241,7 +241,7 @@ const OrdersPage = ({ onLogout, navigateTo, currentPage }) => {
     };
 
     const fetchOrdersForStatus = async (statusKey, startDate, endDate, offset = 0, limit = 50) => {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const token = getToken();
       const headers = token ? { Authorization: token } : {};
       if (!STATUS_ENDPOINTS[statusKey]) return [];
@@ -267,7 +267,7 @@ const OrdersPage = ({ onLogout, navigateTo, currentPage }) => {
     };
 
     const fetchAllOrdersList = async (startDate, endDate, offset = 0, limit = 20) => {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const token = getToken();
       const headers = token ? { Authorization: token } : {};
       const start = startDate ? encodeURIComponent(startDate) : '';
@@ -377,7 +377,7 @@ const OrdersPage = ({ onLogout, navigateTo, currentPage }) => {
         const fetchItemName = async (itemId) => {
           if (nameCache.has(itemId)) return nameCache.get(itemId);
           try {
-            const baseInner = import.meta.env.VITE_API_BASE_URL || '';
+            const baseInner = import.meta.env.VITE_API_URL || '';
             const tokenInner = getToken();
             const headersInner = tokenInner ? { Authorization: tokenInner } : {};
             const urlInner = `${baseInner}/api/explore/item?item_id=${encodeURIComponent(itemId)}`;
@@ -412,7 +412,7 @@ const OrdersPage = ({ onLogout, navigateTo, currentPage }) => {
         if (userIdsToFetch.length) {
           await Promise.all(userIdsToFetch.map(async (uid) => {
             try {
-              const baseU = import.meta.env.VITE_API_BASE_URL || '';
+              const baseU = import.meta.env.VITE_API_URL || '';
               const tokenU = getToken();
               const headersU = tokenU ? { Authorization: tokenU } : {};
               const uurl = `${baseU}/api/Canteen/user/get-user-details?userId=${encodeURIComponent(uid)}`;

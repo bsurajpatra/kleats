@@ -99,7 +99,7 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
 
   const fetchLiveRevenue = async () => {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const url = `${base}/api/Canteen/order/delivered?offset=0&limit=1000`;
       const token = localStorage.getItem('authToken');
       const headers = token ? { Authorization: token } : {};
@@ -150,7 +150,7 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
 
   const fetchPaidOrders = async () => {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const url = `${base}/api/Canteen/order/paid?offset=0&limit=50`;
       const token = localStorage.getItem('authToken');
       const headers = token ? { Authorization: token } : {};
@@ -285,7 +285,7 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
 
   const fetchTopSelling = async () => {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const token = localStorage.getItem('authToken');
       const headers = token ? { Authorization: token } : {};
       const res = await fetch(`${base}/api/explore/get/popular-items`, { headers, method: 'GET' });
@@ -310,7 +310,7 @@ const DashboardPage = ({ onLogout, navigateTo, currentPage }) => {
   // --- Handlers for Modal Actions ---
   const handleUpdateOrderStatus = async (identifier, newStatus) => {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || '';
+      const base = import.meta.env.VITE_API_URL || '';
       const url = `${base}/api/Canteen/order/${encodeURIComponent(identifier)}/status`;
       const token = localStorage.getItem('authToken');
       const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) };

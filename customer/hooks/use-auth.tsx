@@ -85,9 +85,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         (typeof window !== "undefined" && (localStorage.getItem("auth_token") || localStorage.getItem("token"))) ||
         undefined
 
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "")
       if (token) {
-        const url = `${apiUrl.replace(/\/$/, "")}/api/User/auth/logout`
+        const url = `${apiUrl}/api/User/auth/logout`
         fetch(url, {
           method: "GET",
           headers: { Authorization: token },
@@ -114,8 +114,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signup = async (name: string, email: string, studentId: string, password?: string) => {
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-      const res = await fetch(`${apiUrl.replace(/\/$/, "")}/api/User/auth/dev-login`, {
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "")
+      const res = await fetch(`${apiUrl}/api/User/auth/dev-login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, name }),

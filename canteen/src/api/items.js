@@ -2,7 +2,7 @@
 import { getToken, getCanteenIdFromToken } from './auth';
 
 function getBase() {
-  return (import.meta.env.VITE_API_BASE_URL || import.meta.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+  return (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 }
 
 // Add new item with multipart: image file + JSON blob (without category if backend auto-assigns)
@@ -62,7 +62,7 @@ export function buildImageUrl(path) {
   if (!path) return '';
   const clean = String(path).trim().replace(/^\/+(https?:\/\/)/i, '$1');
   if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
-  const base = (import.meta.env.VITE_API_BASE_URL || import.meta.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+  const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
   return clean.startsWith('/') ? `${base}${clean}` : `${base}/${clean}`;
 }
 

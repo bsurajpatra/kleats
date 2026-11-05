@@ -28,9 +28,14 @@ app.post('/cashfree/webhook', express.raw({ type: '*/*' }), cashfreeWebhook);
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(cookieParser());
+const allowedOriginsEnv = process.env.ALLOWED_ORIGINS || "http://localhost:3000,http://localhost:5173";
+const allowedOrigins = allowedOriginsEnv === "*"
+  ? "*"
+  : allowedOriginsEnv.split(",").map((origin) => origin.trim().replace(/\/$/, "")).filter(Boolean);
+
 app.use(cors({
-  origin: "*",
-  credentials: false,
+  origin: allowedOrigins,
+  credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]                
 }));
 app.use(helmet({ crossOriginResourcePolicy: false }));
@@ -59,7 +64,7 @@ const PORT = process.env.PORT || 3000;
 const SSL_KEY_PATH = process.env.SSL_KEY_PATH;
 const SSL_CERT_PATH = process.env.SSL_CERT_PATH;
 
-/*app.listen(PORT, () => {
+/*app.listen(PORT, "127.0.0.1", () => {
     console.log(`Server is running on port ${PORT}`);
 });*/
 
@@ -127,6 +132,10 @@ app.use('/api/User/cart',verifyUserToken,UserCartRouter);
 // Handlers already imported above
 
 // Test endpoint to verify the route is accessible - outside order routes
+app.get('/api/health', (req, res) => {
+    res.json({ status: "ok", service: "backend", timestamp: new Date().toISOString() });
+});
+
 app.get('/api/test-payment', (req, res) => {
     res.json({ message: "Payment test endpoint working", timestamp: new Date().toISOString() });
 });
@@ -254,7 +263,7 @@ app.use('*', (req, res) => {
 const { startTelegramPolling } = require('./Services/telegramPolling');
 
 // Start HTTP server on port
-app.listen(PORT, () => {
+app.listen(PORT, "127.0.0.1", () => {
   console.log(`HTTP server is running on port ${PORT}`);
   startTelegramPolling();
 });

@@ -77,7 +77,7 @@ export default function LoginPage() {
       setIsLoading(true)
       setError("")
       try {
-        const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/$/, "")
+        const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "")
         const fullUrl = `${base}/api/User/auth/login-oauth`
 
         const controller = new AbortController()
