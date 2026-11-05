@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { json } = require("body-parser");
 const itemRepo = require('../../Services/itemsServices/itemsCRUD.js');
+const { invalidateCache } = require('../../Config/redis.js');
 
 async function CanteengetItems(req, res) {
   try {
@@ -87,6 +88,7 @@ async function deleteItem(req, res) {
         try {
           fs.rmSync(dir, { recursive: true, force: true });
           console.log(`Folder for FoodItemId ${itemId} deleted successfully.`);
+          invalidateCache('explore:canteens:all', 'explore:canteen:' + CanteenId);
         } catch (err) {
           console.error("Error deleting FoodItemId folder: ", err.message);
         }
@@ -160,6 +162,7 @@ async function updateItemData(req, res) {
 
     const firstImage = Array.isArray(images) && images.length > 0 ? images[0] : null;
     const updatedItem = await itemRepo.updateItem(CanteenId, itemId, firstImage, jsonData);
+    invalidateCache('explore:canteens:all', 'explore:canteen:' + CanteenId);
 
     return res.json({ code: 1, message: 'Updated Successfully.', data: updatedItem });
   } catch (err) {
@@ -284,7 +287,7 @@ async function addItem(req, res) {
         throw new Error("file format not accesspted.");
       }
 
-      if(images[0].size>50*1024){
+      if (images[0].size > 50 * 1024) {
         throw new Error("Image size should be less than 50KB.");
       }
 
@@ -302,6 +305,7 @@ async function addItem(req, res) {
 
     jsonData.canteenId = CanteenId;
     const newItem = await itemRepo.addItem(jsonData, images[0]);
+    invalidateCache('explore:canteens:all', 'explore:canteen:' + CanteenId);
 
     return res.json({ code: 1, message: "Item Added", data: newItem });
 

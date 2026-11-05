@@ -1,5 +1,5 @@
 {
-  "name": "LUNCHBOX_BACKEND",
+  "name": "kleats backend",
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
@@ -24,6 +24,7 @@
     "express-rate-limit": "^8.0.1",
     "fs": "^0.0.1-security",
     "helmet": "^7.1.0",
+    "ioredis": "^5.4.1",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
     "mysql2": "^3.11.3",
