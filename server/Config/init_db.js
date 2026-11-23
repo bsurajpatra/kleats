@@ -750,6 +750,8 @@ async function resetDatabase() {
   await db.query(`SET FOREIGN_KEY_CHECKS = 0;`);
   await db.query(`DROP TABLE IF EXISTS orders;`);
   await db.query(`DROP TABLE IF EXISTS canteenadmins;`);
+  await db.query(`DROP TABLE IF EXISTS items;`);
+  await db.query(`DROP TABLE IF EXISTS categories;`);
   await db.query(`DROP TABLE IF EXISTS canteen;`);
   await db.query(`DROP TABLE IF EXISTS otptable;`);
   await db.query(`DROP TABLE IF EXISTS OtpTable;`);
@@ -861,6 +863,39 @@ async function resetDatabase() {
     );
   `);
   console.log('Clean table `canteenadmins` created.');
+
+  await db.query(`
+    CREATE TABLE categories (
+      categoryId INT AUTO_INCREMENT PRIMARY KEY,
+      canteenId INT NOT NULL,
+      name VARCHAR(100) NOT NULL,
+      poster VARCHAR(255) NULL,
+      startTime VARCHAR(10) DEFAULT '08:00',
+      endTime VARCHAR(10) DEFAULT '22:00',
+      isAvailable TINYINT(1) DEFAULT 1,
+      availableDays JSON NULL,
+      no_of_items INT DEFAULT 0,
+      UNIQUE KEY uq_canteen_category (canteenId, name)
+    );
+  `);
+  console.log('Clean table `categories` created.');
+
+  await db.query(`
+    CREATE TABLE items (
+      itemId INT AUTO_INCREMENT PRIMARY KEY,
+      canteenId INT NOT NULL,
+      category VARCHAR(100) DEFAULT 'General',
+      itemName VARCHAR(255) NOT NULL,
+      description TEXT NULL,
+      price DECIMAL(10,2) NOT NULL DEFAULT 0,
+      isAvailable TINYINT(1) DEFAULT 1,
+      imagePath VARCHAR(255) NULL,
+      startTime VARCHAR(10) DEFAULT '08:00',
+      endTime VARCHAR(10) DEFAULT '22:00',
+      tags JSON NULL
+    );
+  `);
+  console.log('Clean table `items` created.');
 
   await db.query(`
     CREATE TABLE orders (
