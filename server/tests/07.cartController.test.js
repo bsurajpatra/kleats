@@ -30,8 +30,8 @@ function makeItem(overrides = {}) {
     Price: 80,
     canteenId: 1,
     ava: true,
-    startTime: '08:00',
-    endTime: '22:00',
+    startTime: '00:00',
+    endTime: '23:59',
     ...overrides
   };
 }
